@@ -44,7 +44,7 @@ try {
     Confirm-ShiriCheck 'flow compile'
     & .\test\FlowTest.exe
     Confirm-ShiriCheck 'recovery and delete flows'
-    foreach($case in 'StartupTest','StartupUiTest'){
+    foreach($case in 'StartupTest','StartupUiTest','VisitPlanTest','VisitUiTest'){
         & $csc @opts @assets "/out:test\$case.exe" "/main:Shiri.$case" @files "test\$case.cs"
         Confirm-ShiriCheck "$case compile"
         & ".\test\$case.exe"
@@ -55,7 +55,7 @@ try {
     & .\test\DateToolTest.exe
     Confirm-ShiriCheck 'calculator tests'
     & .\src\build.ps1 -OutputDir $ship
-    $product=Join-Path $ship (([char]0x62fe).ToString()+[char]0x65e5+' 1.2.2.exe')
+    $product=Join-Path $ship (([char]0x62fe).ToString()+[char]0x65e5+' 1.3.0.exe')
     & $csc @opts /out:test\ReleaseCheck.exe test\ReleaseCheck.cs
     Confirm-ShiriCheck 'integration compile'
     & .\test\ReleaseCheck.exe $product (Join-Path $review 'release-test.json')
