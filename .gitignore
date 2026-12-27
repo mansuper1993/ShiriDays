@@ -22,6 +22,7 @@ node_modules/
 !/test/*.ps1
 /art/*.png
 !/art/preview.png
+!/art/visits.png
 
 # Local date book, cover copies, backups and preferences
 days.json*
