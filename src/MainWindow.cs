@@ -36,7 +36,7 @@ public partial class MainWindow: Window {
         book=data;dataFile=file;testing=test;
         choices=LocalChoices.Read(file);
         layoutState=WindowLayout.Read(file,book);
-        Title="拾日 1.2.2 · 倒数日与纪念日";WindowStartupLocation=WindowStartupLocation.CenterScreen;
+        Title="拾日 1.3.0 · 倒数日与纪念日";WindowStartupLocation=WindowStartupLocation.CenterScreen;
         WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.CanResize;
         var area=SystemParameters.WorkArea;
         MinWidth=Math.Min(785,area.Width);MinHeight=Math.Min(540,area.Height);
@@ -79,7 +79,7 @@ public partial class MainWindow: Window {
         Ui.Put(finder,label,1);Ui.Put(finder,search,1);
         clearSearch=Ui.IconBtn("x",()=>search.Clear(),"清除搜索",23);Ui.Put(finder,clearSearch,2);
         Action change=delegate{label.Visibility=search.Text==""?Visibility.Visible:Visibility.Hidden;clearSearch.Visibility=search.Text==""?Visibility.Hidden:Visibility.Visible;};
-        change();search.TextChanged+=delegate{change();showProgress=false;Refresh();};
+        change();search.TextChanged+=delegate{change();showProgress=showVisits=false;Refresh();};
         var searchBox=Ui.Block("Panel",10,finder);searchBox.Margin=Ui.M(16,2,16,17);
         searchBox.BorderThickness=new Thickness(1);searchBox.BorderBrush=Ui.B("Hair");
         Ui.Put(rail,searchBox,0,1);
@@ -90,6 +90,8 @@ public partial class MainWindow: Window {
         progressBtn.HorizontalContentAlignment=HorizontalAlignment.Stretch;progressBtn.Height=72;
         progressBtn.Padding=new Thickness(12,5,12,5);progressBtn.Margin=Ui.M(0,0,0,10);
         lower.Children.Add(progressBtn);
+        visitLink = new Border();
+        lower.Children.Add(visitLink);
         lower.Children.Add(new Border{Background=Ui.B("Hair"),Height=1,Margin=Ui.M(6,0,6,9)});
         lower.Children.Add(SideButton("calc","日期计算",ShowDateTool,false));
         miniBtn=SideButton("widget","桌面小窗",ToggleWidget,false);lower.Children.Add(miniBtn);
@@ -117,7 +119,9 @@ public partial class MainWindow: Window {
         monthViewButton=ViewButton("月历",true);
         var mode=Ui.Block("Soft",11,Ui.Row(listViewButton,monthViewButton));
         mode.Padding=new Thickness(3);mode.Margin=Ui.M(0,0,14);
-        Ui.Put(head,Ui.Row(mode,addBtn),1);Ui.Put(main,head);
+        standardActions=Ui.Row(mode,addBtn);
+        visitActions=new Border();
+        Ui.Put(head,standardActions,1);Ui.Put(head,visitActions,1);Ui.Put(main,head);
         hero=Ui.Block("Soft",18);hero.ClipToBounds=true;hero.Cursor=Cursors.Hand;
         Ui.Put(main,hero,0,1);
         var titleBar=Ui.GridOf("*,a","*");titleBar.Margin=Ui.M(1,5,0,0);
@@ -135,10 +139,10 @@ public partial class MainWindow: Window {
         Adjust();Refresh();
     }
     internal void SetMonth(bool enabled){
-        if(enabled==inMonth&&!showProgress)return;
-        showProgress=false;inMonth=enabled;Refresh();
+        if(enabled==inMonth&&!showProgress&&!showVisits)return;
+        showProgress=showVisits=false;inMonth=enabled;Refresh();
     }
-    internal void ToggleProgress(){showProgress=!showProgress;inMonth=false;Refresh();}
+    internal void ToggleProgress(){showProgress=!showProgress;inMonth=showVisits=false;Refresh();}
     Button ViewButton(string name,bool isMonth){
         var b=Ui.Btn(name,()=>SetMonth(isMonth),"Plain",name+"视图");
         b.Width=74;b.Height=34;b.Padding=new Thickness(0);return b;
@@ -190,39 +194,45 @@ public partial class MainWindow: Window {
         if(book.Sort==2)return order.ThenBy(x=>x.Title);
         return order.ThenBy(x=>Math.Abs(Delta(x))).ThenBy(x=>x.Title);
     }
-    void Switch(string name){showProgress=false;filter=name;search.Clear();Refresh();scroller.ScrollToTop();}
+    void Switch(string name){showProgress=showVisits=false;filter=name;search.Clear();Refresh();scroller.ScrollToTop();}
     void DrawRail(){
         nav.Children.Clear();string[] icons={"all","pin","clock","past"};
         for(int i=0;i<views.Length;i++){
-            string name=views[i];nav.Children.Add(SideButton(icons[i],name,()=>Switch(name),!showProgress&&filter==name,book.Items.Count(x=>Matches(x,name))));
+            string name=views[i];nav.Children.Add(SideButton(icons[i],name,()=>Switch(name),!showProgress&&!showVisits&&filter==name,book.Items.Count(x=>Matches(x,name))));
         }
         var caption=Ui.T("分类",12,"Hint",true);caption.Margin=Ui.M(17,24,0,9);nav.Children.Add(caption);
         foreach(string cat in Ui.Categories){
             int count=book.Items.Count(x=>x.Category==cat);
-            if(count!=0||filter==cat)nav.Children.Add(SideButton("dot",cat,()=>Switch(cat),!showProgress&&filter==cat,count));
+            if(count!=0||filter==cat)nav.Children.Add(SideButton("dot",cat,()=>Switch(cat),!showProgress&&!showVisits&&filter==cat,count));
         }
         var time=Ui.GridOf("*,a","23,34");
         Ui.Put(time,Ui.T("时光进度",14,showProgress?"Brand":"Ink",true));Ui.Put(time,Ui.Icon("right",13,"Hint"),1);
         var year=CompactYear(today);Grid.SetColumnSpan(year,2);Ui.Put(time,year,0,1);
         progressBtn.Content=time;progressBtn.Background=Ui.B(showProgress?"Tint":"Panel");
+        var family=SideButton("hourglass","还能见几面",ToggleVisits,showVisits);
+        family.Name="OpenVisits";family.ToolTip="家人见面倒计时  Ctrl+J";
+        visitLink.Child=family;
         miniBtn.Background=book.Widget?Ui.B("Tint"):Brushes.Transparent;
         miniBtn.ToolTip=book.Widget?"隐藏桌面小窗":"打开桌面小窗";
     }
     internal void Refresh(){
         if(monthPick==today&&today!=DateTime.Today)monthPick=DateTime.Today;
         today=DateTime.Today;
-        todayText.Text=showProgress?"时光进度":today.Month+"月"+today.Day+"日";
-        subtitle.Text=showProgress?Ui.Stamp(today):"星期"+"日一二三四五六"[(int)today.DayOfWeek]+"  ·  农历"+Dates.Lunar(today);
+        todayText.Text=showVisits?"还能见几面":showProgress?"时光进度":today.Month+"月"+today.Day+"日";
+        subtitle.Text=showProgress||showVisits?Ui.Stamp(today):"星期"+"日一二三四五六"[(int)today.DayOfWeek]+"  ·  农历"+Dates.Lunar(today);
+        standardActions.Visibility=showVisits?Visibility.Collapsed:Visibility.Visible;
+        visitActions.Visibility=showVisits?Visibility.Visible:Visibility.Collapsed;
+        visitActions.Child=null;
         DrawRail();
         string q=search.Text.Trim();
         var shown=Ordered(book.Items.Where(x=>Matches(x,filter)&&
           (q.Length==0||(x.Title+" "+x.Category+" "+x.Note+" "+x.Date.ToString("yyyy-MM-dd")).IndexOf(q,StringComparison.CurrentCultureIgnoreCase)>=0))).ToList();
         groupName.Text=q!=""?"搜索结果":filter;totals.Text=shown.Count.ToString();
         MarkView(listViewButton,!inMonth&&!showProgress,false);MarkView(monthViewButton,inMonth,true);
-        bool alternate=inMonth||showProgress;
+        bool alternate=inMonth||showProgress||showVisits;
         for(int k=1;k<main.Children.Count-1;k++)main.Children[k].Visibility=alternate?Visibility.Collapsed:Visibility.Visible;
         monthArea.Visibility=alternate?Visibility.Visible:Visibility.Collapsed;
-        monthArea.Child=showProgress?ProgressPanel():inMonth?MonthPanel(shown):null;
+        monthArea.Child=showVisits?VisitsPanel():showProgress?ProgressPanel():inMonth?MonthPanel(shown):null;
         UpdateWindows();
         if(alternate)return;
         sortName.Text=sortNames[book.Sort];
@@ -295,12 +305,14 @@ public partial class MainWindow: Window {
     void Keys(object s,KeyEventArgs e){
         if(Keyboard.Modifiers==ModifierKeys.Control){
             if(e.Key==Key.P){ToggleProgress();e.Handled=true;return;}
+            if(e.Key==Key.J){ToggleVisits();e.Handled=true;return;}
             if(e.Key==Key.D){ShowDateTool();e.Handled=true;return;}
             if(e.Key==Key.L){SetMonth(!inMonth);e.Handled=true;return;}
             if(e.Key==Key.N){Edit(null);e.Handled=true;}
             else if(e.Key==Key.F){search.Focus();search.SelectAll();e.Handled=true;}
             else if(e.Key==Key.M){ToggleWidget();e.Handled=true;}
-        }else if(e.Key==Key.Escape&&search.Text.Length>0){search.Clear();e.Handled=true;}
+        }else if(e.Key==Key.Escape&&showVisits){ToggleVisits();e.Handled=true;}
+        else if(e.Key==Key.Escape&&search.Text.Length>0){search.Clear();e.Handled=true;}
     }
 }
 }

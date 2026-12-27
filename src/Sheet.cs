@@ -68,7 +68,8 @@ namespace Shiri
                 title = title.Substring(0, title.Length - suffix.Length);
             label.Text = title;
             string glyph = title == "偏好设置" ? "settings" : title == "日期计算器" ? "calc" :
-                title == "编辑日子" ? "pen" : title == "添加日子" ? "plus" : "calendar";
+                title == "编辑日子" ? "pen" : title == "添加日子" ? "plus" :
+                title.Contains("见面") ? "hourglass" : "calendar";
             ((Border)template.FindName("SheetIcon", w)).Child = Ui.Icon(glyph, 17, "Brand");
             var drag = (Grid)template.FindName("SheetDrag", w);
             drag.MouseLeftButtonDown += delegate(object sender, MouseButtonEventArgs e)

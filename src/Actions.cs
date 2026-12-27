@@ -42,7 +42,7 @@ public partial class MainWindow {
             if(updated.Pinned&&(old==null||!old.Pinned))book.FocusId=updated.Id;
             if(!updated.Pinned&&old!=null&&old.Pinned&&book.FocusId==updated.Id)book.FocusId="";
         })){
-            if(showProgress){showProgress=false;Refresh();}
+            if(showProgress||showVisits){showProgress=showVisits=false;Refresh();}
             if(inMonth){
                 if(old==null||updated.Date!=old.Date)monthPick=updated.Date;
                 Refresh();

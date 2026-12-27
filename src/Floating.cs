@@ -28,7 +28,7 @@ namespace Shiri {
                     if(fields.Length!=7||!int.TryParse(fields[1],out x)||!int.TryParse(fields[2],out y))continue;
                     var option=new FloatStyle{Id=fields[0],X=x,Y=y,Plain=fields[3]=="1",DarkText=fields[4]=="1",Top=fields[5]=="1",Open=fields[6]=="1"};
                     if(option.Id=="")value.Main=option;
-                    else if(ids.Contains(option.Id))value.Entries[option.Id]=option;
+                    else if(ids.Contains(option.Id)||MainWindow.VisitIndex(option.Id)>=0)value.Entries[option.Id]=option;
                 }
             }catch(IOException){}catch(UnauthorizedAccessException){}
             return value;
@@ -53,6 +53,8 @@ namespace Shiri {
         }
         internal void RestoreDetached(){
             foreach(var pref in layoutState.Entries.Values.Where(p=>p.Open).ToList()){
+                int who=VisitIndex(pref.Id);
+                if(who>=0&&FindVisit(who)==null)continue;
                 if(!detached.ContainsKey(pref.Id))StartDetached(pref);
             }
         }
@@ -62,22 +64,26 @@ namespace Shiri {
         internal void ReconcileWindows(){
             var ids=new HashSet<string>(book.Items.Select(d=>d.Id));
             bool save=false;
-            foreach(var key in layoutState.Entries.Keys.Where(k=>!ids.Contains(k)).ToArray()){
+            foreach(var key in layoutState.Entries.Keys.Where(k=>!ids.Contains(k)&&VisitIndex(k)<0).ToArray()){
                 Mini win;if(detached.TryGetValue(key,out win))win.Close();
                 layoutState.Entries.Remove(key);save=true;
             }
             if(save)SaveLayout();
         }
         internal void ToggleFloating(DayItem d){
-            Mini active;
-            if(detached.TryGetValue(d.Id,out active)){active.Close();return;}
             if(!book.Items.Any(x=>x.Id==d.Id))return;
+            ToggleDetached(d.Id);
+        }
+        internal void ToggleDetached(string id){
+            Mini active;
+            if(detached.TryGetValue(id,out active)){active.Close();return;}
             FloatStyle state;
-            if(!layoutState.Entries.TryGetValue(d.Id,out state)){
-                state=new FloatStyle{Id=d.Id};
-                layoutState.Entries.Add(d.Id,state);
+            if(!layoutState.Entries.TryGetValue(id,out state)){
+                state=new FloatStyle{Id=id};
+                layoutState.Entries.Add(id,state);
             }
             StartDetached(state);SaveLayout();
+            if(showVisits&&VisitIndex(id)>=0)Refresh();
         }
         void StartDetached(FloatStyle pref){
             var w=new Mini(this,pref);
@@ -86,7 +92,7 @@ namespace Shiri {
             detached.Add(pref.Id,w);
             w.Closed+=delegate{
                 detached.Remove(pref.Id);
-                if(!exiting){pref.Open=false;SaveLayout();}
+                if(!exiting){pref.Open=false;SaveLayout();if(showVisits&&VisitIndex(pref.Id)>=0)Refresh();}
             };
             if(testing){w.ShowActivated=false;w.Topmost=false;w.Opacity=0;}
             w.Show();

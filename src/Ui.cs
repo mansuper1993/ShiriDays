@@ -106,6 +106,7 @@ public static class Ui {
         border.Width=border.Height=40;border.ToolTip=cat;return border;
     }
     static readonly Dictionary<string,string> paths=new Dictionary<string,string>{
+        {"hourglass","M5,3H19 M5,21H19 M7,3V6Q7,9 12,12Q17,15 17,18V21 M17,3V6Q17,9 12,12Q7,15 7,18V21 M10,7H14 M10,18H14"},
         {"bin","M3,6H21 M9,6V4Q9,3 10,3H14Q15,3 15,4V6 M5,6L6.2,19Q6.4,21 8,21H16Q17.6,21 17.8,19L19,6 M10,10V17M14,10V17"},
         {"ok","M21.5,12A9.5,9.5 0 1 1 2.5,12A9.5,9.5 0 1 1 21.5,12 M7.5,12L10.6,15.2L16.9,8.8"},
         {"info","M21.5,12A9.5,9.5 0 1 1 2.5,12A9.5,9.5 0 1 1 21.5,12 M12,7.5V7.8 M10.5,11H12V16H13.5"},

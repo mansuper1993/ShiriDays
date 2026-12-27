@@ -16,11 +16,12 @@ try {
       $opts+="/resource:$file,$file"
     }
     $src=@('Core.cs','Ui.cs','Editor.cs','MainWindow.cs','Actions.cs','Desktop.cs','Month.cs','Share.cs','DateTool.cs','Widget.cs','Preferences.cs','Looks.cs','CoverStore.cs','Progress.cs','Floating.cs','Sheet.cs','Notice.cs','Startup.cs')
+    $src+=@('VisitPlan.cs','VisitEditor.cs','VisitSunset.cs','VisitArt.cs','Visits.cs')
     if($Check) {
       $exe=Join-Path $output 'Smoke.exe'
       & "$fx\csc.exe" @opts /target:exe /main:Shiri.Smoke "/out:$exe" @src ..\test\Smoke.cs
     } else {
-      $name=([char]0x62fe).ToString()+[char]0x65e5+' 1.2.2.exe'
+      $name=([char]0x62fe).ToString()+[char]0x65e5+' 1.3.0.exe'
       $exe=Join-Path $output $name
       & "$fx\csc.exe" @opts /target:winexe /main:Shiri.Program "/out:$exe" @src
     }

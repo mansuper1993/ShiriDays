@@ -13,7 +13,7 @@ using Forms=System.Windows.Forms;
 
 [assembly:AssemblyTitle("拾日")]
 [assembly:AssemblyProduct("拾日 · 倒数日与纪念日")]
-[assembly:AssemblyVersion("1.2.2.0")]
+[assembly:AssemblyVersion("1.3.0.0")]
 
 namespace Shiri {
 class Program {
@@ -90,7 +90,7 @@ class Program {
                 // Windows may run the shortcut after the user has already opened the app.
                 if(login)return;
                 bool newer;
-                using(var probe=new EventWaitHandle(false,EventResetMode.ManualReset,@"Local\ShiriDays_CAE155E4_v122",out newer)){
+                using(var probe=new EventWaitHandle(false,EventResetMode.ManualReset,@"Local\ShiriDays_CAE155E4_v130",out newer)){
                     if(!newer){wake.Set();return;}
                 }
             }
@@ -105,6 +105,7 @@ class Program {
                     try{if(gate.WaitOne(400))break;}catch(AbandonedMutexException){break;}
                 }
             }
+            using(var visitsVersion=new EventWaitHandle(false,EventResetMode.ManualReset,@"Local\ShiriDays_CAE155E4_v130"))
             using(var version=new EventWaitHandle(false,EventResetMode.ManualReset,@"Local\ShiriDays_CAE155E4_v122"))
             using(var dialogs=new EventWaitHandle(false,EventResetMode.ManualReset,@"Local\ShiriDays_CAE155E4_v121"))
             using(var prior=new EventWaitHandle(false,EventResetMode.ManualReset,@"Local\ShiriDays_CAE155E4_v12"))
@@ -164,6 +165,7 @@ public partial class MainWindow {
             menu.Items.Add("找回全部小窗",null,delegate{if(IsEnabled)FindWindows();});
             menu.Items.Add("收起全部独立悬浮窗",null,delegate{if(IsEnabled)CloseDetached();});
             menu.Items.Add("时光进度",null,delegate{ShowMain();if(IsEnabled&&!showProgress)ToggleProgress();});
+            menu.Items.Add("还能见几面",null,delegate{ShowMain();if(IsEnabled&&!showVisits)ToggleVisits();});
             menu.Items.Add("日期计算",null,delegate{ShowMain();if(IsEnabled)ShowDateTool();});
             menu.Items.Add(new Forms.ToolStripSeparator());
             menu.Items.Add("退出拾日",null,delegate{if(IsEnabled)Quit();else ShowMain();});
@@ -289,15 +291,22 @@ public partial class Mini:Window {
         UpdateCard();
     }
     public void UpdateCard(){
-        var set=host.Ordered(host.book.Items).ToList();if(!set.Any())return;
+        var set=host.Ordered(host.book.Items).ToList();
+        int person=MainWindow.VisitIndex(style.Id);
+        var plan=person<0?null:host.FindVisit(person);
         var d=set.Find(x=>x.Id==(Independent?style.Id:host.book.FocusId));
-        if(d==null&&Independent)return;
-        if(d==null)d=set[0];
-        Title=Independent?"拾日 · "+d.Title:"拾日 · 桌面小窗";
+        if(person<0&&d==null&&(Independent||set.Count==0))return;
+        if(person<0&&d==null)d=set[0];
+        Title=person>=0?"拾日 · 和"+VisitPlan.Names[person]+"见面":Independent?"拾日 · "+d.Title:"拾日 · 桌面小窗";
         Ui.WindowStyleFor(this);Background=Brushes.Transparent;
-        var tile=Looks.Surface(d,host.today,true,style.Plain,style.DarkText);
+        FrameworkElement tile=person>=0?VisitArt.Miniature(plan,host.today,style):
+            (FrameworkElement)Looks.Surface(d,host.today,true,style.Plain,style.DarkText);
+        Action open=delegate{
+            host.ShowMain();
+            if(person>=0&&host.IsEnabled){host.selectedPerson=person;if(!host.showVisits)host.ToggleVisits();else host.Refresh();}
+        };
         tile.MouseLeftButtonDown+=delegate(object o,MouseButtonEventArgs e){
-            if(e.ClickCount==2){host.ShowMain();return;}
+            if(e.ClickCount==2){open();return;}
             if(e.LeftButton==MouseButtonState.Pressed){
                 DragMove();
                 FitWorkArea(true);
@@ -316,7 +325,7 @@ public partial class Mini:Window {
         controls.Children.Add(Ui.IconBtn("drop",TogglePlain,style.Plain?"恢复封面":"透明无底色",25,style.Plain?"Brand":"Hint"));
         if(style.Plain)controls.Children.Add(Ui.IconBtn("contrast",ToggleInk,"切换黑白字",25));
         controls.Children.Add(Ui.IconBtn("top",ToggleTop,Topmost?"取消小窗置顶":"小窗置顶",25,Topmost?"Brand":"Hint"));
-        controls.Children.Add(Ui.IconBtn("all",host.ShowMain,"打开拾日",25));
+        controls.Children.Add(Ui.IconBtn("all",open,"打开拾日",25));
         controls.Children.Add(Ui.IconBtn("x",Close,"收起此窗口",25));
         var bar=Ui.Block("Panel",10,controls);bar.Padding=new Thickness(3);bar.Margin=Ui.M(0,7,7,0);bar.VerticalAlignment=VerticalAlignment.Top;
         bar.HorizontalAlignment=HorizontalAlignment.Right;
