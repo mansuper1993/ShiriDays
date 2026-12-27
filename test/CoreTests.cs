@@ -29,16 +29,35 @@ internal static class CoreTests
         DateTime result = Dates.Occurs(i, D(today).AddHours(18));
         Test(result == D(expected), repeat + " " + start + " on " + today + " expected " + expected + " got " + result);
     }
+    private static void CheckLunar(string date, string full, string abbreviated)
+    {
+        DateTime value = D(date);
+        Test(Dates.Lunar(value) == full, "lunar date " + date + " expected " + full);
+        Test(Dates.LunarShort(value) == abbreviated, "lunar label " + date + " expected " + abbreviated);
+    }
     private static void CalendarTests()
     {
-        Test(Dates.Lunar(D("2026-02-17")) == "正月初一", "Spring Festival");
-        Test(Dates.Lunar(D("2025-10-06")) == "八月十五", "post-leap month");
-        Test(Dates.Lunar(D("2025-07-25")) == "闰六月初一", "leap lunar");
-        Test(Dates.Lunar(D("2025-07-24")) == "六月三十", "full lunar month");
-        Test(Dates.Lunar(D("2025-01-28")) == "腊月廿九", "short lunar month");
-        Test(Dates.Lunar(D("1901-02-18")) == "" && Dates.Lunar(D("2101-01-29")) == "", "unsupported lunar");
-        Test(Dates.Lunar(D("1901-02-19")) == "正月初一", "lunar lower bound");
-        Test(Dates.Lunar(D("2101-01-28")) == "腊月廿九", "lunar upper bound");
+        CheckLunar("2025-01-28", "腊月廿九", "廿九");
+        CheckLunar("2025-06-25", "六月初一", "六月");
+        CheckLunar("2025-07-24", "六月三十", "三十");
+        CheckLunar("2025-07-25", "闰六月初一", "闰六月");
+        CheckLunar("2025-07-26", "闰六月初二", "初二");
+        CheckLunar("2025-08-22", "闰六月廿九", "廿九");
+        CheckLunar("2025-08-23", "七月初一", "七月");
+        CheckLunar("2025-10-06", "八月十五", "十五");
+        CheckLunar("2025-12-20", "冬月初一", "冬月");
+        CheckLunar("2025-12-31", "冬月十二", "十二");
+        CheckLunar("2026-01-01", "冬月十三", "十三");
+        CheckLunar("2026-01-19", "腊月初一", "腊月");
+        CheckLunar("2026-02-10", "腊月廿三", "廿三");
+        CheckLunar("2026-02-16", "腊月廿九", "廿九");
+        CheckLunar("2026-02-17", "正月初一", "正月");
+        CheckLunar("2026-02-18", "正月初二", "初二");
+        CheckLunar("1901-02-18", "", "");
+        CheckLunar("1901-02-19", "正月初一", "正月");
+        CheckLunar("2099-12-31", "冬月二十", "二十");
+        CheckLunar("2101-01-28", "腊月廿九", "廿九");
+        CheckLunar("2101-01-29", "", "");
         for (int repeat = 0; repeat <= 4; repeat++)
         {
             Check(repeat, "2030-12-31", "2026-12-31", "2030-12-31");

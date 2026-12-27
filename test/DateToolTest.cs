@@ -4,6 +4,9 @@ using System.Linq;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Threading;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
@@ -35,6 +38,20 @@ namespace Shiri
             var png = new PngBitmapEncoder();
             png.Frames.Add(BitmapFrame.Create(target));
             using (var stream = File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "DateTool" + file + ".png"))) png.Save(stream);
+        }
+        private static void Pick(TextBox field, DateTime date)
+        {
+            var grid = (Grid)field.Parent;
+            var popup = grid.Children.OfType<Popup>().Single();
+            var button = grid.Children.OfType<Button>().Single();
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            field.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, new Action(delegate { }));
+            var cal = (Calendar)popup.Child;
+            Assert(popup.IsOpen && cal.SelectedDate == DateTime.Parse(field.Text), "opened " + field.Name);
+            cal.SelectedDate = date;
+            cal.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(cal),
+                Environment.TickCount, Key.Enter) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+            Assert(!popup.IsOpen && field.Text == LunarPicker.Format(date), "selected " + field.Name);
         }
         private static void CheckTheme(bool dark)
         {
@@ -94,6 +111,10 @@ namespace Shiri
             Assert(result.Text == "1 天", "inclusive same date");
             checks[1].IsChecked = false;
             Assert(result.Text == "0 天", "identical dates");
+            Pick(start, new DateTime(2025, 7, 25));
+            Pick(end, new DateTime(2025, 7, 26));
+            Assert(result.Text == "1 天" && nodes.OfType<TextBlock>().Any(t => t.Text.Contains("农历闰六月初一"))
+                && nodes.OfType<TextBlock>().Any(t => t.Text.Contains("农历闰六月初二")), "lunar interval previews");
             end.Text = "1901-02-18";
             Assert(!create.IsEnabled, "invalid end");
             click("重置");

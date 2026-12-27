@@ -31,6 +31,17 @@ public class EditorTest {
    return null;
  }
  static void Idle(){box.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(delegate{}));}
+ static TextBlock CheckDay(Calendar cal,DateTime date,string shortText,string full){
+  var cell=Desc<CalendarDayButton>(cal,d=>d.DataContext is DateTime&&(DateTime)d.DataContext==date);
+  Check(cell!=null&&cell.IsEnabled);
+  var label=(TextBlock)cell.Template.FindName("Lunar",cell);
+  Check(label.Text==shortText&&label.ActualWidth>=shortText.Length*11&&label.ActualHeight>0);
+  Check((cell.ToolTip as string??"").Contains("农历"+full));
+  Check(System.Windows.Automation.AutomationProperties.GetName(cell).Contains("农历"+full));
+  if(cell.IsSelected)Check(label.Foreground==Ui.B("BrandOn"));
+  else if(shortText.EndsWith("月"))Check(label.Foreground==Ui.B("Brand"));
+  return label;
+ }
  [STAThread] public static void Main(){
   var app=new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
   try{
@@ -60,18 +71,34 @@ public class EditorTest {
          box.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(delegate{}));
          var popup=Field<Popup>("Picker");
          Save("cal"+i,(FrameworkElement)popup.Child);
-         var cal=Field<Calendar>("Days");cal.DisplayMode=CalendarMode.Year;Idle();
+         var cal=Field<Calendar>("Days");
+         string original=Field<TextBox>("DateBox").Text;
+         DateTime onOpen=cal.DisplayDate;
+         cal.DisplayDate=new DateTime(2025,7,25);Idle();
+         CheckDay(cal,new DateTime(2025,7,25),"闰六月","闰六月初一");
+         CheckDay(cal,new DateTime(2025,7,26),"初二","闰六月初二");
+         Save("leap"+i,(FrameworkElement)popup.Child);
+         cal.DisplayDate=new DateTime(2026,2,17);Idle();
+         CheckDay(cal,new DateTime(2026,2,17),"正月","正月初一");
+         CheckDay(cal,new DateTime(2026,2,16),"廿九","腊月廿九");
+         Check(popup.IsOpen&&Field<TextBox>("DateBox").Text==original);
+         cal.DisplayDate=onOpen;
+         cal.DisplayMode=CalendarMode.Year;Idle();
          Save("year"+i,(FrameworkElement)popup.Child);
          cal.DisplayMode=CalendarMode.Decade;Idle();
          Save("decade"+i,(FrameworkElement)popup.Child);
          cal.DisplayMode=CalendarMode.Month;Idle();
          if(i==0){
-           var button=Desc<CalendarDayButton>(cal,d=>d.DataContext is DateTime&&(DateTime)d.DataContext==new DateTime(2028,2,14));
-           Check(button!=null);
-           button.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice,Environment.TickCount,MouseButton.Left){RoutedEvent=Mouse.PreviewMouseUpEvent});
+           CheckDay(cal,new DateTime(2028,2,29),"初五","二月初五");
+           var lunarLabel=CheckDay(cal,new DateTime(2028,2,14),"二十","正月二十");
+           lunarLabel.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice,Environment.TickCount,MouseButton.Left){RoutedEvent=Mouse.PreviewMouseUpEvent});
            Idle();Check(!popup.IsOpen);Check(Field<TextBox>("DateBox").Text=="2028-02-14");
+           Check(Field<TextBlock>("DatePreview").Text.Contains("农历正月二十"));
            Field<TextBox>("DateBox").Text="20280229";
-         } else popup.IsOpen=false;
+         } else {
+           cal.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(cal),Environment.TickCount,Key.Escape){RoutedEvent=Keyboard.PreviewKeyDownEvent});
+           Idle();Check(!popup.IsOpen&&Field<TextBox>("DateBox").Text==original);
+         }
          var combo=Field<ComboBox>("CategoryBox");combo.IsDropDownOpen=true;box.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(delegate{}));
          var list=(Popup)combo.Template.FindName("PART_Popup",combo);
          Save("cat"+i,(FrameworkElement)list.Child);

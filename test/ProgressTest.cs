@@ -79,12 +79,16 @@ namespace Shiri
             Snap("First", 756, 655);
             Check(Named<TextBox>("LifeBirth").Text == "" && Named<TextBox>("LifeYears").Text == "80", "absence defaults");
             Named<TextBox>("LifeBirth").Text = "2026-12-27";
+            Check(!Text("农历") && Named<Button>("LifeBirthCalendar") != null, "birth picker without future preview");
+            var picker = Named<System.Windows.Controls.Primitives.Popup>("LifeBirthPicker");
+            Check(((Calendar)picker.Child).DisplayDateEnd == owner.today, "birth date limit");
             Press("保存并查看");
             Check(!File.Exists(life) && Text("不能晚于今天"), "future date");
             Named<TextBox>("LifeBirth").Text = "2025-02-29";
             Press("保存并查看");
             Check(!File.Exists(life), "not a leap day");
             Named<TextBox>("LifeBirth").Text = "20000229";
+            Check(Text("农历" + Dates.Lunar(new DateTime(2000, 2, 29))), "birth lunar preview");
             Named<TextBox>("LifeYears").Text = "151";
             Press("保存并查看");
             Check(!File.Exists(life) && Text("150"), "age limit");

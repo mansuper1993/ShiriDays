@@ -31,7 +31,7 @@ class Compat {
         v2.GetMethod("Save").Invoke(null,new[]{file,imported});
         var restored=v1.GetMethod("Load").Invoke(null,new[]{file});
         if(Dump(restored)!=Dump(original))throw new Exception("round trip");
-        Console.WriteLine("PASS previous build to 1.3.0 to previous build round-trip of all original fields");
+        Console.WriteLine("PASS previous build to 1.3.1 to previous build round-trip of all original fields");
         return 0;
     }
 }
