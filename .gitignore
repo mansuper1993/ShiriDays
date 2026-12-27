@@ -1,0 +1,34 @@
+# Windows and editors
+Thumbs.db
+Desktop.ini
+.vs/
+.idea/
+*.suo
+*.user
+
+# Local builds
+bin/
+obj/
+node_modules/
+*.exe
+*.dll
+*.pdb
+*.tmp
+*.zip
+
+# Generated test outputs
+/test/*
+!/test/*.cs
+!/test/*.ps1
+/art/*.png
+!/art/preview.png
+
+# Local date book, cover copies, backups and preferences
+days.json*
+*.shiri
+*.cover
+*.bak
+.env
+.env.*
+*.pfx
+*.key
