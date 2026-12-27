@@ -36,7 +36,7 @@ public partial class MainWindow: Window {
         book=data;dataFile=file;testing=test;
         choices=LocalChoices.Read(file);
         layoutState=WindowLayout.Read(file,book);
-        Title="拾日 1.3.0 · 倒数日与纪念日";WindowStartupLocation=WindowStartupLocation.CenterScreen;
+        Title="拾日 1.3.1 · 倒数日与纪念日";WindowStartupLocation=WindowStartupLocation.CenterScreen;
         WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.CanResize;
         var area=SystemParameters.WorkArea;
         MinWidth=Math.Min(785,area.Width);MinHeight=Math.Min(540,area.Height);

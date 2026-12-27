@@ -1,10 +1,8 @@
 using System;
-using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -15,9 +13,6 @@ namespace Shiri
 {
     public class Editor : Window
     {
-        private static readonly DateTime First = new DateTime(1901, 2, 19);
-        private static readonly DateTime Last = new DateTime(2099, 12, 31);
-        private static readonly string[] Formats = { "yyyy-M-d", "yyyy/M/d", "yyyy.M.d", "yyyyMMdd", "yyyy年M月d日" };
         private static readonly string[] Covers = { "coast", "peaks", "dusk", "spring" };
         private static readonly string[] Styles = { "love", "birthday", "exam", "photo" };
         private const int PhotoIndex = 7;
@@ -27,8 +22,6 @@ namespace Shiri
         private readonly TextBox nameBox, dateBox, noteBox;
         private readonly ComboBox category, repeat, alert;
         private readonly TextBlock datePreview, repeatHint, titleError;
-        private readonly Calendar days;
-        private readonly Popup picker;
         private readonly RadioButton[] art = new RadioButton[8];
         private readonly string initialNote;
         private Slider zoom, xFocus, yFocus;
@@ -64,14 +57,12 @@ namespace Shiri
             category = Field<ComboBox>("CategoryBox");
             dateBox = Field<TextBox>("DateBox");
             datePreview = Field<TextBlock>("DatePreview");
-            days = Field<Calendar>("Days");
-            picker = Field<Popup>("Picker");
             repeat = Field<ComboBox>("RepeatBox");
             repeatHint = Field<TextBlock>("RepeatHint");
             alert = Field<ComboBox>("AlertBox");
             noteBox = Field<TextBox>("NoteBox");
             nameBox.Text = item.Title ?? "";
-            dateBox.Text = Format(item.Date);
+            dateBox.Text = LunarPicker.Format(item.Date);
             noteBox.Text = item.Note ?? "";
             initialNote = noteBox.Text;
             category.ItemsSource = Ui.Categories;
@@ -90,12 +81,12 @@ namespace Shiri
             dateBox.LostKeyboardFocus += delegate
             {
                 DateTime picked;
-                if (ReadDay(out picked)) dateBox.Text = Format(picked);
+                if (ReadDay(out picked)) dateBox.Text = LunarPicker.Format(picked);
             };
             repeat.SelectionChanged += delegate { PreviewDay(); QueuePreview(); };
-            Field<Button>("Today").Click += delegate { dateBox.Text = Format(DateTime.Today); };
-            Field<Button>("Tomorrow").Click += delegate { dateBox.Text = Format(DateTime.Today.AddDays(1)); };
-            ConfigurePicker();
+            Field<Button>("Today").Click += delegate { dateBox.Text = LunarPicker.Format(DateTime.Today); };
+            Field<Button>("Tomorrow").Click += delegate { dateBox.Text = LunarPicker.Format(DateTime.Today.AddDays(1)); };
+            LunarPicker.Attach(dateBox, Field<Button>("OpenCalendar"), Field<Popup>("Picker"), Field<Calendar>("Days"));
             Field<Button>("Save").Click += delegate { Commit(); };
             Loaded += delegate { nameBox.Focus(); nameBox.SelectAll(); };
             PreviewDay();
@@ -290,16 +281,11 @@ namespace Shiri
             preview.Child = Looks.Preview(draft);
         }
 
-        private static string Format(DateTime date)
-        {
-            return date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        }
-
         private bool ReadDay(out DateTime date)
         {
-            if (!DateTime.TryParseExact(dateBox.Text.Trim(), Formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
+            if (!LunarPicker.TryParse(dateBox.Text, out date))
                 return false;
-            return date >= First && date <= Last;
+            return date >= LunarPicker.First && date <= LunarPicker.Last;
         }
 
         private void PreviewDay()
@@ -325,65 +311,10 @@ namespace Shiri
                 return;
             }
             DateTime next = Dates.Occurs(draft, today);
-            repeatHint.Text = "下次 " + Format(next) + (draft.Repeat == 4 ? "  ·  " + Dates.Lunar(next) : "");
+            repeatHint.Text = "下次 " + LunarPicker.Format(next) + (draft.Repeat == 4 ? "  ·  " + Dates.Lunar(next) : "");
             repeatHint.ToolTip = draft.Repeat == 4
                 ? "按所选公历日期对应的农历日重复。没有对应闰月时，取同名普通月。"
                 : "以首次选择的日期为准。月份天数不够时，取当月最后一天。";
-        }
-
-        private void ConfigurePicker()
-        {
-            days.DisplayDateStart = First;
-            days.DisplayDateEnd = Last;
-            Field<Button>("OpenCalendar").Click += delegate { OpenPicker(); };
-            dateBox.PreviewKeyDown += delegate(object sender, KeyEventArgs e)
-            {
-                if (e.Key == Key.F4 || (e.Key == Key.System && e.SystemKey == Key.Down))
-                {
-                    e.Handled = true;
-                    OpenPicker();
-                }
-            };
-            days.PreviewKeyDown += delegate(object sender, KeyEventArgs e)
-            {
-                if (e.Key == Key.Escape) { e.Handled = true; ClosePicker(null); }
-                else if (e.Key == Key.Enter && days.DisplayMode == CalendarMode.Month)
-                {
-                    e.Handled = true;
-                    ClosePicker(days.SelectedDate);
-                }
-            };
-            // Only a day click commits. Navigating years or months must leave the picker open.
-            days.PreviewMouseLeftButtonUp += delegate(object sender, MouseButtonEventArgs e)
-            {
-                DependencyObject source = e.OriginalSource as DependencyObject;
-                while (source is Visual && !(source is CalendarDayButton))
-                    source = VisualTreeHelper.GetParent(source);
-                CalendarDayButton button = source as CalendarDayButton;
-                if (button == null || !button.IsEnabled || !(button.DataContext is DateTime)) return;
-                DateTime picked = (DateTime)button.DataContext;
-                Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(delegate { ClosePicker(picked); }));
-            };
-        }
-
-        private void OpenPicker()
-        {
-            DateTime current;
-            if (!ReadDay(out current)) current = DateTime.Today;
-            days.DisplayMode = CalendarMode.Month;
-            days.DisplayDate = current;
-            days.SelectedDate = current;
-            picker.IsOpen = true;
-            Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(delegate { if (picker.IsOpen) days.Focus(); }));
-        }
-
-        private void ClosePicker(DateTime? selection)
-        {
-            if (selection.HasValue && selection.Value >= First && selection.Value <= Last)
-                dateBox.Text = Format(selection.Value);
-            picker.IsOpen = false;
-            dateBox.Focus();
-            dateBox.SelectAll();
         }
 
         private void Commit()

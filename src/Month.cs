@@ -44,8 +44,8 @@ namespace Shiri
 
         private sealed class MonthView
         {
-            static readonly DateTime First = new DateTime(1901, 2, 19);
-            static readonly DateTime Last = new DateTime(2099, 12, 31);
+            static readonly DateTime First = LunarPicker.First;
+            static readonly DateTime Last = LunarPicker.Last;
             readonly MainWindow owner;
             readonly List<DayItem> source;
             readonly UniformGrid dates = new UniformGrid { Columns = 7 };
@@ -59,6 +59,7 @@ namespace Shiri
             readonly Dictionary<DateTime, Button> buttons = new Dictionary<DateTime, Button>();
             Dictionary<DateTime, List<DayItem>> entries;
             DateTime first;
+            bool compact;
             internal readonly FrameworkElement View;
 
             static Border Card(UIElement child)
@@ -77,8 +78,8 @@ namespace Shiri
                 layout.RowDefinitions[2].Height = new GridLength(.34, GridUnitType.Star);
                 layout.RowDefinitions[2].MinHeight = 96;
                 layout.RowDefinitions[2].MaxHeight = 185;
-                var grid = Ui.GridOf("*", "48,24,*");
-                grid.Margin = new Thickness(12, 3, 12, 8);
+                var grid = Ui.GridOf("*", "46,23,*");
+                grid.Margin = new Thickness(12, 3, 12, 5);
                 var top = Ui.GridOf("*,a", "*");
                 caption.Margin = Ui.M(6);
                 summary.Margin = Ui.M(13, 4);
@@ -98,6 +99,13 @@ namespace Shiri
                     weekdays.Children.Add(text);
                 }
                 Ui.Put(grid, weekdays, 0, 1);
+                dates.SizeChanged += delegate
+                {
+                    bool nextCompact = UseCompactRows();
+                    if (compact == nextCompact) return;
+                    compact = nextCompact;
+                    foreach (var date in buttons.Keys) UpdateButton(date);
+                };
                 Ui.Put(grid, dates, 0, 2);
                 Ui.Put(layout, Card(grid));
 
@@ -122,6 +130,13 @@ namespace Shiri
                 viewport.SizeChanged += delegate { layout.Height = Math.Max(422, viewport.ActualHeight); };
                 View = viewport;
                 Choose(owner.monthPick);
+            }
+
+            // Three lines (20 + 17 + 17), plus the margins and selection border.
+            // Keep the event line even on empty days so all dates stay aligned.
+            bool UseCompactRows()
+            {
+                return dates.ActualHeight < dates.Rows * 58;
             }
 
             void Choose(DateTime date)
@@ -156,6 +171,7 @@ namespace Shiri
                 prev.IsEnabled = first > First;
                 next.IsEnabled = last < Last;
                 dates.Rows = rows;
+                compact = UseCompactRows();
                 dates.Children.Clear();
                 buttons.Clear();
                 for (var d = start; d <= stop; d = d.AddDays(1))
@@ -192,21 +208,36 @@ namespace Shiri
                 button.Background = Ui.B(selected ? "Tint" : "Panel");
                 button.BorderBrush = Ui.B("Brand");
                 button.BorderThickness = new Thickness(selected || current ? 1 : 0);
-                var panel = Ui.GridOf("*","19,16");
+                var panel = compact ? Ui.GridOf("*,*", "18,15") : Ui.GridOf("*", "20,17,17");
                 panel.VerticalAlignment = VerticalAlignment.Center;
                 var digit = Ui.T(date.Day.ToString(), 14,
                     selected || current ? "Brand" : outside ? "Silver" : "Ink", selected || current);
-                digit.TextAlignment = TextAlignment.Center;
+                digit.TextAlignment = compact ? TextAlignment.Right : TextAlignment.Center;
+                if (compact)
+                {
+                    panel.ColumnDefinitions[0].Width = new GridLength(.85, GridUnitType.Star);
+                    digit.Margin = Ui.M(0, 0, 4);
+                }
                 Ui.Put(panel, digit);
                 List<DayItem> items;
                 var tip = Ui.Stamp(date) + (current ? "  今天" : "");
+                string lunar = button.IsEnabled ? Dates.LunarShort(date) : "";
+                if (lunar.Length > 0)
+                {
+                    bool newMonth = lunar.EndsWith("月", StringComparison.Ordinal);
+                    var label = Ui.T(lunar, compact ? 11 : 12, outside ? "Silver" :
+                        newMonth || current || selected ? "Brand" : "Hint", newMonth);
+                    label.TextAlignment = compact ? TextAlignment.Left : TextAlignment.Center;
+                    Ui.Put(panel, label, compact ? 1 : 0, compact ? 0 : 1);
+                    tip += "  ·  农历" + Dates.Lunar(date);
+                }
                 if (entries.TryGetValue(date, out items))
                 {
                     var firstItem = items[0];
                     var brief = Ui.GridOf("a,*,a", "*");
                     brief.MaxWidth = 134;
                     brief.HorizontalAlignment = HorizontalAlignment.Center;
-                    brief.Margin = new Thickness(3, 0, 3, 0);
+                    brief.Margin = compact ? new Thickness(1, 0, 1, 0) : new Thickness(3, 0, 3, 0);
                     var dot = Ui.Block(Ui.Tone(firstItem.Category), 3);
                     dot.Width = dot.Height = 6;
                     dot.Margin = Ui.M(0, 0, 4);
@@ -218,7 +249,8 @@ namespace Shiri
                         more.Margin = Ui.M(2);
                         Ui.Put(brief, more, 2);
                     }
-                    Ui.Put(panel, brief, 0, 1);
+                    Grid.SetColumnSpan(brief, panel.ColumnDefinitions.Count);
+                    Ui.Put(panel, brief, 0, compact ? 1 : 2);
                     tip += Environment.NewLine + String.Join(Environment.NewLine, items.Take(4).Select(x =>
                         x.Title.Length > 26 ? x.Title.Substring(0, 26) + "…" : x.Title));
                     if (items.Count > 4) tip += Environment.NewLine + "共 " + items.Count + " 项";

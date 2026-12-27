@@ -21,9 +21,6 @@ namespace Shiri
 
         private sealed class DateCalculator
         {
-            private static readonly DateTime First = new DateTime(1901, 2, 19);
-            private static readonly DateTime Last = new DateTime(2099, 12, 31);
-            private static readonly string[] Formats = { "yyyy-M-d", "yyyy/M/d", "yyyy.M.d", "yyyyMMdd", "yyyy年M月d日" };
             private static readonly int[] Presets = { 7, 30, 100, 365 };
             private readonly Button forward, backward, shift, interval, create;
             private readonly Button[] shortcuts = new Button[Presets.Length];
@@ -45,8 +42,8 @@ namespace Shiri
                 shift = Ui.Btn("日期推算", () => SetMode(false));
                 interval = Ui.Btn("日期间隔", () => SetMode(true));
                 panel.Children.Add(Segment(shift, interval));
-                start.Text = Format(DateTime.Today);
-                end.Text = Format(DateTime.Today.AddDays(30));
+                start.Text = LunarPicker.Format(DateTime.Today);
+                end.Text = LunarPicker.Format(DateTime.Today.AddDays(30));
                 panel.Children.Add(DateRow(start, startLabel, startInfo));
 
                 var label = Ui.T("推算天数", 14, "Ink", true);
@@ -96,8 +93,8 @@ namespace Shiri
                 var bar = Ui.GridOf("a,*,a,a", "40");
                 bar.Margin = Ui.M(0, 19);
                 var reset = Ui.Btn("重置", delegate {
-                    start.Text = Format(DateTime.Today);
-                    end.Text = Format(DateTime.Today.AddDays(30));
+                    start.Text = LunarPicker.Format(DateTime.Today);
+                    end.Text = LunarPicker.Format(DateTime.Today.AddDays(30));
                     count.Text = "30";
                     subtract = false;
                     includeBoth.IsChecked = includeStart.IsChecked = false;
@@ -125,15 +122,9 @@ namespace Shiri
                 SetMode(false);
             }
 
-            private static string Format(DateTime date)
-            {
-                return date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            }
-
             private static bool Read(TextBox input, out DateTime date)
             {
-                return DateTime.TryParseExact(input.Text.Trim(), Formats, CultureInfo.InvariantCulture,
-                    DateTimeStyles.None, out date) && date >= First && date <= Last;
+                return LunarPicker.TryParse(input.Text, out date) && date >= LunarPicker.First && date <= LunarPicker.Last;
             }
 
             private static string LunarInfo(DateTime d)
@@ -190,21 +181,21 @@ namespace Shiri
                 hint.HorizontalAlignment = HorizontalAlignment.Right;
                 Ui.Put(row, hint);
                 Grid.SetColumnSpan(hint, 5);
-                Ui.Put(row, InputBorder(value, value), 0, 2);
+                Ui.Put(row, InputBorder(LunarPicker.Field(value), value), 0, 2);
                 Action<int> step = delegate(int days) {
                     DateTime date;
                     if (!Read(value, out date)) return;
                     date = date.AddDays(days);
-                    if (date >= First && date <= Last) value.Text = Format(date);
+                    if (date >= LunarPicker.First && date <= LunarPicker.Last) value.Text = LunarPicker.Format(date);
                 };
                 var prev = Ui.IconBtn("left", () => step(-1), "前一天", 36);
                 var next = Ui.IconBtn("right", () => step(1), "后一天", 36);
                 Ui.Put(row, prev, 2, 2);
-                Ui.Put(row, Ui.Btn("今天", () => value.Text = Format(DateTime.Today), "Secondary"), 3, 2);
+                Ui.Put(row, Ui.Btn("今天", () => value.Text = LunarPicker.Format(DateTime.Today), "Secondary"), 3, 2);
                 Ui.Put(row, next, 4, 2);
                 value.LostKeyboardFocus += delegate {
                     DateTime date;
-                    if (Read(value, out date)) value.Text = Format(date);
+                    if (Read(value, out date)) value.Text = LunarPicker.Format(date);
                 };
                 value.PreviewKeyDown += delegate(object sender, KeyEventArgs e) {
                     if (e.Key != Key.Up && e.Key != Key.Down) return;
@@ -278,7 +269,7 @@ namespace Shiri
                         return;
                     }
                     int distance = n - (inclusive ? 1 : 0);
-                    if (distance > (subtract ? (a - First).Days : (Last - a).Days))
+                    if (distance > (subtract ? (a - LunarPicker.First).Days : (LunarPicker.Last - a).Days))
                     {
                         Invalid("推算结果超出日期范围");
                         return;
@@ -292,7 +283,7 @@ namespace Shiri
                 card.Background = Ui.B("Tint");
                 caption.Foreground = Ui.B("Brand");
                 create.IsEnabled = true;
-                create.ToolTip = "新建日子  ·  " + Format(selected);
+                create.ToolTip = "新建日子  ·  " + LunarPicker.Format(selected);
             }
         }
     }

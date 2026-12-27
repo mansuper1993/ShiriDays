@@ -96,10 +96,24 @@ namespace Shiri
 
         public static string Lunar(DateTime date)
         {
+            return FormatLunar(date, abbreviated: false);
+        }
+
+        public static string LunarShort(DateTime date)
+        {
+            return FormatLunar(date, abbreviated: true);
+        }
+
+        private static string FormatLunar(DateTime date, bool abbreviated)
+        {
             if (!HasLunar(date)) return "";
+            int day = Calendar.GetDayOfMonth(date);
+            if (abbreviated && day != 1) return Days[day - 1];
+
             bool leap;
             int month = LunarMonth(date, out leap);
-            return (leap ? "闰" : "") + Months[month - 1] + "月" + Days[Calendar.GetDayOfMonth(date) - 1];
+            string name = (leap ? "闰" : "") + Months[month - 1] + "月";
+            return abbreviated ? name : name + Days[day - 1];
         }
 
         private static DateTime NextLunar(DateTime start, DateTime today)

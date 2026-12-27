@@ -45,7 +45,10 @@ public static class Ui {
         c("DangerTint","#FBE9E7","#492E32");c("DangerOn","#FFFFFF","#401A19");
         c("Amber","#A25B15","#FFBD71");c("AmberTint","#FFF0D8","#453728");
         c("Subtext","#536468","#C1CDCD");
-        if(dict.MergedDictionaries.Count==0)dict.MergedDictionaries.Add((ResourceDictionary)XamlReader.Parse(Text("Styles.xaml")));
+        if(dict.MergedDictionaries.Count==0){
+            dict["LunarDayText"]=new LunarDayText();
+            dict.MergedDictionaries.Add((ResourceDictionary)XamlReader.Parse(Text("Styles.xaml")));
+        }
     }
     public static void WindowStyleFor(Window w){
         w.FontFamily=new FontFamily("Microsoft YaHei UI");w.FontSize=14;w.Foreground=B("Ink");w.Background=B("Panel");

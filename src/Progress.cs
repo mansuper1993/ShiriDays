@@ -245,7 +245,8 @@ namespace Shiri
                     int index = (int)(p.X / ActualWidth * Columns) * 7 + (int)(p.Y / ActualHeight * 7) - Offset;
                     if (index < 0 || index >= total) { hover.Text = today.Year + " 年"; return; }
                     DateTime date = start.AddDays(index);
-                    hover.Text = Ui.Stamp(date) + "  ·  " + Ui.Summary((date - today).Days);
+                    hover.Text = Ui.Stamp(date) + (Dates.HasLunar(date) ? "  ·  农历" + Dates.Lunar(date) : "") +
+                        "  ·  " + Ui.Summary((date - today).Days);
                 }
             }
         }
@@ -261,7 +262,6 @@ namespace Shiri
             private int years = 80;
             private bool saved, unreadable;
             private static readonly CultureInfo Culture = CultureInfo.InvariantCulture;
-            private static readonly string[] Formats = { "yyyy-M-d", "yyyy/M/d", "yyyy.M.d", "yyyyMMdd", "yyyy年M月d日" };
 
             internal LifePlan(string settingsPath, DateTime date)
             {
@@ -275,7 +275,7 @@ namespace Shiri
             private bool Parse(string birthday, string count, out DateTime date, out int span)
             {
                 span = 0;
-                return DateTime.TryParseExact(birthday.Trim(), Formats, Culture, DateTimeStyles.None, out date)
+                return LunarPicker.TryParse(birthday, out date)
                     && date <= today && Int32.TryParse(count.Trim(), NumberStyles.None, Culture, out span)
                     && span >= 1 && span <= 150 && date.Year + span <= 9999;
             }
@@ -384,7 +384,7 @@ namespace Shiri
                 panel.Children.Add(error);
             }
 
-            private static Border Field(TextBox field, string caption, string placeholder)
+            private Border Field(TextBox field, string caption, string placeholder)
             {
                 AutomationProperties.SetName(field, caption);
                 field.FontSize = 14;
@@ -401,7 +401,8 @@ namespace Shiri
                 var hint = Ui.T(placeholder, 13, "Hint");
                 hint.IsHitTestVisible = false;
                 Ui.Put(layout, hint, 1);
-                Ui.Put(layout, field, 1);
+                if (field.Name == "LifeBirth") Ui.Put(layout, LunarPicker.Field(field, today), 1);
+                else Ui.Put(layout, field, 1);
                 if (field.Name == "LifeYears") Ui.Put(layout, Ui.T("岁", 13, "Hint"), 2);
                 var block = Ui.Block("Page", 9, layout);
                 block.Height = 40;
@@ -429,6 +430,16 @@ namespace Shiri
                 inputs.Margin = Ui.M(0, 11);
                 var day = new TextBox { Name = "LifeBirth", MaxLength = 20, Text = saved ? birth.ToString("yyyy-MM-dd", Culture) : "" };
                 var age = new TextBox { Name = "LifeYears", MaxLength = 4, Text = years.ToString(Culture) };
+                var lunar = Ui.T("", 12, "Brand");
+                lunar.Margin = Ui.M(0, 8);
+                Action preview = delegate {
+                    DateTime date;
+                    bool valid = LunarPicker.TryParse(day.Text, out date) && date <= today && Dates.HasLunar(date);
+                    lunar.Text = valid ? "农历" + Dates.Lunar(date) : "";
+                    lunar.Visibility = valid ? Visibility.Visible : Visibility.Collapsed;
+                };
+                day.TextChanged += delegate { preview(); };
+                preview();
                 Ui.Put(inputs, Field(day, "出生日期", "年-月-日"), 0);
                 Ui.Put(inputs, Field(age, "目标年龄", ""), 2);
                 age.ToolTip = "可设 1 至 150 岁";
@@ -454,6 +465,7 @@ namespace Shiri
                     submit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 };
                 panel.Children.Add(inputs);
+                panel.Children.Add(lunar);
                 Footer();
             }
 

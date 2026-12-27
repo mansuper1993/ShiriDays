@@ -13,7 +13,7 @@ using Forms=System.Windows.Forms;
 
 [assembly:AssemblyTitle("拾日")]
 [assembly:AssemblyProduct("拾日 · 倒数日与纪念日")]
-[assembly:AssemblyVersion("1.3.0.0")]
+[assembly:AssemblyVersion("1.3.1.0")]
 
 namespace Shiri {
 class Program {
@@ -90,7 +90,7 @@ class Program {
                 // Windows may run the shortcut after the user has already opened the app.
                 if(login)return;
                 bool newer;
-                using(var probe=new EventWaitHandle(false,EventResetMode.ManualReset,@"Local\ShiriDays_CAE155E4_v130",out newer)){
+                using(var probe=new EventWaitHandle(false,EventResetMode.ManualReset,@"Local\ShiriDays_CAE155E4_v131",out newer)){
                     if(!newer){wake.Set();return;}
                 }
             }
@@ -105,6 +105,7 @@ class Program {
                     try{if(gate.WaitOne(400))break;}catch(AbandonedMutexException){break;}
                 }
             }
+            using(var lunarVersion=new EventWaitHandle(false,EventResetMode.ManualReset,@"Local\ShiriDays_CAE155E4_v131"))
             using(var visitsVersion=new EventWaitHandle(false,EventResetMode.ManualReset,@"Local\ShiriDays_CAE155E4_v130"))
             using(var version=new EventWaitHandle(false,EventResetMode.ManualReset,@"Local\ShiriDays_CAE155E4_v122"))
             using(var dialogs=new EventWaitHandle(false,EventResetMode.ManualReset,@"Local\ShiriDays_CAE155E4_v121"))
