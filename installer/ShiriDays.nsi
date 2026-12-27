@@ -6,11 +6,11 @@ SetCompressorDictSize 32
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
 !include "Win\COM.nsh"
-!define VER "1.3.0"
+!define VER "1.3.1"
 !define BIN "ShiriDays.exe"
 !define SITE "https://github.com/mansuper1993/ShiriDays"
 !ifndef APP_EXE
-  !error "Build with installer\package.ps1 to specify a verified 1.3.0 EXE."
+  !error "Build with installer\package.ps1 to specify a verified 1.3.1 EXE."
 !endif
 !ifndef SETUP_EXE
   !error "Missing SETUP_EXE output path."
@@ -37,7 +37,7 @@ BrandingText "拾日 · ShiriDays"
 !define MUI_ICON "..\src\app.ico"
 !define MUI_UNICON "..\src\app.ico"
 !define MUI_WELCOMEPAGE_TITLE "安装拾日 ${VER}"
-!define MUI_WELCOMEPAGE_TEXT "新增「还能见几面」，按相聚的频率估算和家人见面的机会。$\r$\n$\r$\n拾日将安装到当前用户的程序目录，并添加开始菜单快捷方式。升级会保留已有的日子和设置。$\r$\n$\r$\n全新安装首次运行时默认开机自启。可在「偏好设置 → 启动」中关闭。$\r$\n$\r$\n点击「安装」继续。"
+!define MUI_WELCOMEPAGE_TEXT "月历和日期选择器现在同时显示公历与农历。初一标出农历月份，闰月也能一眼认出。$\r$\n$\r$\n拾日将安装到当前用户的程序目录，并添加开始菜单快捷方式。升级会保留已有的日子和设置。$\r$\n$\r$\n全新安装首次运行时默认开机自启。可在「偏好设置 → 启动」中关闭。$\r$\n$\r$\n点击「安装」继续。"
 !define MUI_WELCOMEPAGE_BUTTON "$(^InstallBtn)"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
