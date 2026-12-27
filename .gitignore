@@ -23,6 +23,7 @@ node_modules/
 /art/*.png
 !/art/preview.png
 !/art/visits.png
+!/art/lunar.png
 
 # Local date book, cover copies, backups and preferences
 days.json*
