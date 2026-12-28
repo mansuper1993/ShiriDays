@@ -36,3 +36,9 @@ days.json*
 .env.*
 *.pfx
 *.key
+*.p12
+*.dpapi
+*.jks
+*.keystore
+*.apk
+/android/local.json

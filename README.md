@@ -1,8 +1,12 @@
 # 拾日 · ShiriDays
 
-Windows 桌面倒数日与纪念日工具。可按公历或农历记录重要日子，在桌面小窗切换日子和见面计划，按需设置照片封面和提醒。数据保存在本机，无需登录。
+拾日可按公历或农历记录倒数日和纪念日，设置照片封面与提醒，并规划下一次见面。数据保存在本机，无需登录。
 
 [下载拾日 1.5.0 Windows 安装包](https://github.com/mansuper1993/ShiriDays/releases/download/v1.5.0/ShiriDays-1.5.0-Setup.exe) · [查看发布说明](https://github.com/mansuper1993/ShiriDays/releases/tag/v1.5.0)
+
+[下载拾日 1.5.0 Android 安装包](https://github.com/mansuper1993/ShiriDays/releases/download/android-v1.5.0/ShiriDays-1.5.0-Android.apk) · [手机界面、安装和数据迁移](android/README.md)
+
+下文介绍 Windows 版。
 
 ![拾日主界面，使用示例日子](art/preview.png)
 
