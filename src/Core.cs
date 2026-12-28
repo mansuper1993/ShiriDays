@@ -17,6 +17,16 @@ namespace Shiri
         public string Cover { get; set; }
         public DateTime Date { get; set; }
         public int Repeat { get; set; }
+        // Keep the original wire values (0..3 solar, 4 lunar annual). Calendar
+        // and frequency are separate choices everywhere outside this mapping.
+        private static readonly int[] LunarCodes = { 7, 4, 5, 6 };
+        internal bool IsLunar { get { return Repeat >= 4; } }
+        internal int Frequency { get { return IsLunar ? Array.IndexOf(LunarCodes, Repeat) : Repeat; } }
+        internal void SetSchedule(bool lunar, int frequency)
+        {
+            if (frequency < 0 || frequency > 3) throw new ArgumentOutOfRangeException("frequency");
+            Repeat = lunar ? LunarCodes[frequency] : frequency;
+        }
         public bool Pinned { get; set; }
         public int Alert { get; set; }
         public string LastAlert { get; set; }
@@ -36,6 +46,17 @@ namespace Shiri
             Cover = "coast";
             Date = DateTime.Today;
             Alert = -1;
+        }
+
+        internal static int DefaultFrequency(string category)
+        {
+            return category == "生日" || category == "纪念日" || category == "节日" ? 1 : 0;
+        }
+
+        // Only apply category defaults to new entries. Old records keep their own schedules.
+        internal static DayItem NewDay(DateTime date, string category)
+        {
+            return new DayItem { Date = date.Date, Category = category, Repeat = DefaultFrequency(category) };
         }
 
         public DayItem Copy() { return (DayItem)MemberwiseClone(); }
@@ -73,7 +94,7 @@ namespace Shiri
             "十一", "十二", "十三", "十四", "十五", "十六", "十七", "十八", "十九", "二十",
             "廿一", "廿二", "廿三", "廿四", "廿五", "廿六", "廿七", "廿八", "廿九", "三十"
         };
-        private static readonly string[] Repeats = { "不重复", "每年", "每月", "每周", "农历每年" };
+        private static readonly string[] Repeats = { "不重复", "每年", "每月", "每周" };
 
         public static string RepeatName(int type)
         {
@@ -96,39 +117,102 @@ namespace Shiri
 
         public static string Lunar(DateTime date)
         {
-            return FormatLunar(date, abbreviated: false);
+            return LunarMonthLabel(date) + LunarDay(date);
+        }
+
+        internal static string LunarFull(DateTime date)
+        {
+            return LunarYearMonth(date) + LunarDay(date);
+        }
+
+        internal static string LunarYearMonth(DateTime date)
+        {
+            return HasLunar(date) ? Calendar.GetYear(date).ToString(CultureInfo.InvariantCulture) + "年" + LunarMonthLabel(date) : "";
         }
 
         public static string LunarShort(DateTime date)
         {
-            return FormatLunar(date, abbreviated: true);
+            if (!HasLunar(date)) return "";
+            return Calendar.GetDayOfMonth(date) == 1 ? LunarMonthLabel(date) : LunarDay(date);
         }
 
-        private static string FormatLunar(DateTime date, bool abbreviated)
+        internal static string LunarDay(DateTime date)
+        {
+            return HasLunar(date) ? Days[Calendar.GetDayOfMonth(date) - 1] : "";
+        }
+
+        internal static string LunarMonthLabel(DateTime date)
         {
             if (!HasLunar(date)) return "";
-            int day = Calendar.GetDayOfMonth(date);
-            if (abbreviated && day != 1) return Days[day - 1];
-
             bool leap;
             int month = LunarMonth(date, out leap);
-            string name = (leap ? "闰" : "") + Months[month - 1] + "月";
-            return abbreviated ? name : name + Days[day - 1];
+            return (leap ? "闰" : "") + Months[month - 1] + "月";
         }
 
-        private static DateTime NextLunar(DateTime start, DateTime today)
+        // Festivals take the short line in the calendar. The full lunar date
+        // remains available in the tooltip and in the selected date summary.
+        internal static string CalendarLabel(DateTime date)
+        {
+            if (!HasLunar(date)) return "";
+            switch (Lunar(date))
+            {
+                case "正月初一": return "春节";
+                case "正月十五": return "元宵节";
+                case "五月初五": return "端午节";
+                case "七月初七": return "七夕";
+                case "八月十五": return "中秋节";
+                case "九月初九": return "重阳节";
+                case "腊月初八": return "腊八节";
+            }
+            if (Lunar(date.AddDays(1)) == "正月初一") return "除夕";
+            switch (date.Month * 100 + date.Day)
+            {
+                case 101: return "元旦";
+                case 214: return "情人节";
+                case 308: return "妇女节";
+                case 501: return "劳动节";
+                case 601: return "儿童节";
+                case 910: return "教师节";
+                case 1001: return "国庆节";
+                case 1225: return "圣诞节";
+            }
+            string term = SolarTerms.Label(date);
+            return term.Length > 0 ? term : LunarShort(date);
+        }
+
+        private static DateTime NextLunarMonth(DateTime start, DateTime today)
+        {
+            int day = Calendar.GetDayOfMonth(start);
+            DateTime first = today.AddDays(1 - Calendar.GetDayOfMonth(today));
+            // Leap months count as separate months. Clamp only this occurrence.
+            for (int i = 0; i < 2; i++)
+            {
+                int length = Calendar.GetDaysInMonth(Calendar.GetYear(first), Calendar.GetMonth(first));
+                var hit = first.AddDays(Math.Min(length, day) - 1);
+                if (hit >= today) return hit;
+                first = first.AddDays(length);
+            }
+            throw new ArgumentOutOfRangeException("today", "下一次日期超过系统支持的农历范围。");
+        }
+
+        internal static DateTime InLunarYear(DateTime start, int year)
         {
             bool leap;
             int month = LunarMonth(start, out leap);
             int day = Calendar.GetDayOfMonth(start);
+            int extra = Calendar.GetLeapMonth(year);
+            int slot = month;
+            // Prefer the original leap month when available. Otherwise use its regular counterpart.
+            if ((extra > 0 && extra <= month) || (leap && extra == month + 1)) slot++;
+            int actual = Math.Min(day, Calendar.GetDaysInMonth(year, slot));
+            return Calendar.ToDateTime(year, slot, actual, 0, 0, 0, 0);
+        }
+
+        private static DateTime NextLunar(DateTime start, DateTime today)
+        {
             for (int year = Calendar.GetYear(today); year <= Calendar.GetYear(Calendar.MaxSupportedDateTime); year++)
             {
-                int extra = Calendar.GetLeapMonth(year);
-                int slot = month;
-                // Prefer the original leap month when available. Otherwise use its regular counterpart.
-                if ((extra > 0 && extra <= month) || (leap && extra == month + 1)) slot++;
-                int actual = Math.Min(day, Calendar.GetDaysInMonth(year, slot));
-                DateTime date = Calendar.ToDateTime(year, slot, actual, 0, 0, 0, 0);
+                DateTime date = InLunarYear(start, year);
                 if (date >= today) return date;
             }
             throw new ArgumentOutOfRangeException("today", "下一次日期超过系统支持的农历范围。");
@@ -144,22 +228,22 @@ namespace Shiri
             if (item == null) throw new ArgumentNullException("item");
             DateTime start = item.Date.Date;
             today = today.Date;
-            if (item.Repeat == 0 || today <= start) return start;
+            if (item.Frequency == 0 || today <= start) return start;
             // Always derive from the original date, so short months never change the next cycle.
-            switch (item.Repeat)
+            switch (item.Frequency)
             {
                 case 1:
+                    if (item.IsLunar) return NextLunar(start, today);
                     DateTime annual = Clamped(today.Year, start.Month, start.Day);
                     return annual >= today ? annual : Clamped(today.Year + 1, start.Month, start.Day);
                 case 2:
+                    if (item.IsLunar) return NextLunarMonth(start, today);
                     DateTime monthly = Clamped(today.Year, today.Month, start.Day);
                     if (monthly >= today) return monthly;
                     DateTime next = new DateTime(today.Year, today.Month, 1).AddMonths(1);
                     return Clamped(next.Year, next.Month, start.Day);
                 case 3:
                     return today.AddDays(((int)start.DayOfWeek - (int)today.DayOfWeek + 7) % 7);
-                case 4:
-                    return NextLunar(start, today);
                 default:
                     throw new ArgumentOutOfRangeException("item", "不支持这种重复方式。");
             }
@@ -249,7 +333,7 @@ namespace Shiri
                     throw new InvalidDataException("备注或提醒记录无效。");
                 if (!Categories.Contains(item.Category) || !Covers.Contains(item.Cover))
                     throw new InvalidDataException("分类或封面无效。");
-                if (item.Repeat < 0 || item.Repeat > 4 || !Alerts.Contains(item.Alert))
+                if (item.Frequency < 0 || item.Frequency > 3 || !Alerts.Contains(item.Alert))
                     throw new InvalidDataException("重复或提醒设置无效。");
                 if (item.Date.Date < new DateTime(1901,2,19) || item.Date.Date > new DateTime(2099,12,31))
                     throw new InvalidDataException("日期应在 1901-02-19 至 2099-12-31 之间。");

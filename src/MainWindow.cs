@@ -35,8 +35,7 @@ public partial class MainWindow: Window {
     public MainWindow(Book data,string file,bool test=false){
         book=data;dataFile=file;testing=test;
         choices=LocalChoices.Read(file);
-        layoutState=WindowLayout.Read(file,book);
-        Title="拾日 1.3.1 · 倒数日与纪念日";WindowStartupLocation=WindowStartupLocation.CenterScreen;
+        Title=Program.AppName+" · 倒数日与纪念日";WindowStartupLocation=WindowStartupLocation.CenterScreen;
         WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.CanResize;
         var area=SystemParameters.WorkArea;
         MinWidth=Math.Min(785,area.Width);MinHeight=Math.Min(540,area.Height);
@@ -127,10 +126,7 @@ public partial class MainWindow: Window {
         var titleBar=Ui.GridOf("*,a","*");titleBar.Margin=Ui.M(1,5,0,0);
         groupName=Ui.T("",17,"Ink",true);totals=Ui.T("",13,"Hint");totals.Margin=Ui.M(10,3);
         Ui.Put(titleBar,Ui.Row(groupName,totals));
-        sortName=Ui.T("",13,"Hint");sortName.Margin=Ui.M(7,0,4);
-        var sort=Ui.Btn(Ui.Row(Ui.Icon("sort",16,"Hint"),sortName,Ui.Icon("down",12,"Hint")),SortMenu,"Plain","排序方式");
-        sort.Padding=new Thickness(8,0,4,0);sort.Height=32;sort.Name="sortPick";
-        sortButton=sort;Ui.Put(titleBar,sort,1);Ui.Put(main,titleBar,0,2);
+        Ui.Put(titleBar,SortButton(),1);Ui.Put(main,titleBar,0,2);
         list=new StackPanel{Background=Ui.B("Panel")};scroller=Ui.Scroller(list);
         var listBox=Ui.Block("Panel",15,scroller);listBox.BorderBrush=Ui.B("Hair");listBox.BorderThickness=new Thickness(1);
         listBox.Padding=new Thickness(4,5,4,5);listBox.VerticalAlignment=VerticalAlignment.Top;
@@ -152,15 +148,24 @@ public partial class MainWindow: Window {
         b.Background=selected?Ui.B("Panel"):Brushes.Transparent;
         b.Content=Ui.Row(Ui.Icon(calendar?"calendar":"list",16,color),Ui.T(calendar?" 月历":" 列表",13,color,selected));
     }
-    Button sortButton;
-    void SortMenu(){
-        var m=new ContextMenu{Background=Ui.B("Panel"),Foreground=Ui.B("Ink"),FontFamily=FontFamily,FontSize=14,MinWidth=145};
+    Button SortButton(){
+        sortName=Ui.T("",13,"Subtext");sortName.Margin=Ui.M(7,0,9);
+        var sort=Ui.MenuButton("sortPick","排序方式",Ui.Row(Ui.Icon("sort",16,"Subtext"),sortName,Ui.Icon("down",13,"Hint")),true);
+        sort.Height=34;sort.Padding=new Thickness(11,0,11,0);
+        var m=sort.ContextMenu;
         for(int i=0;i<sortNames.Length;i++){
             int k=i;
-            var mi=new MenuItem{Header=sortNames[k],IsChecked=book.Sort==k,Padding=new Thickness(8,5,10,5)};
-            mi.Click+=delegate{book.Sort=k;Persist();Refresh();};m.Items.Add(mi);
+            var mi=new MenuItem{Header=sortNames[k],IsChecked=book.Sort==k};
+            mi.Click+=delegate{
+                if(book.Sort==k)return;
+                int old=book.Sort;book.Sort=k;
+                if(!Persist()){book.Sort=old;return;}
+                ((MenuItem)m.Items[old]).IsChecked=false;mi.IsChecked=true;
+                Refresh();
+            };
+            m.Items.Add(mi);
         }
-        m.PlacementTarget=sortButton;m.Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom;m.IsOpen=true;
+        return sort;
     }
     void UpdatePin(){
         topper.Content=Ui.Icon("top",17,book.TopMost?"Brand":"Hint",book.TopMost);
@@ -195,6 +200,12 @@ public partial class MainWindow: Window {
         return order.ThenBy(x=>Math.Abs(Delta(x))).ThenBy(x=>x.Title);
     }
     void Switch(string name){showProgress=showVisits=false;filter=name;search.Clear();Refresh();scroller.ScrollToTop();}
+    internal void ShowWidgetDay(DayItem day){
+        inMonth=false;
+        book.FocusId=day.Id;
+        Persist();
+        Switch(views[0]);
+    }
     void DrawRail(){
         nav.Children.Clear();string[] icons={"all","pin","clock","past"};
         for(int i=0;i<views.Length;i++){
@@ -209,8 +220,8 @@ public partial class MainWindow: Window {
         Ui.Put(time,Ui.T("时光进度",14,showProgress?"Brand":"Ink",true));Ui.Put(time,Ui.Icon("right",13,"Hint"),1);
         var year=CompactYear(today);Grid.SetColumnSpan(year,2);Ui.Put(time,year,0,1);
         progressBtn.Content=time;progressBtn.Background=Ui.B(showProgress?"Tint":"Panel");
-        var family=SideButton("hourglass","还能见几面",ToggleVisits,showVisits);
-        family.Name="OpenVisits";family.ToolTip="家人见面倒计时  Ctrl+J";
+        var family=SideButton("hourglass","相逢有期",ToggleVisits,showVisits);
+        family.Name="OpenVisits";family.ToolTip="查看见面计划  Ctrl+J";
         visitLink.Child=family;
         miniBtn.Background=book.Widget?Ui.B("Tint"):Brushes.Transparent;
         miniBtn.ToolTip=book.Widget?"隐藏桌面小窗":"打开桌面小窗";
@@ -218,7 +229,7 @@ public partial class MainWindow: Window {
     internal void Refresh(){
         if(monthPick==today&&today!=DateTime.Today)monthPick=DateTime.Today;
         today=DateTime.Today;
-        todayText.Text=showVisits?"还能见几面":showProgress?"时光进度":today.Month+"月"+today.Day+"日";
+        todayText.Text=showVisits?"相逢有期":showProgress?"时光进度":today.Month+"月"+today.Day+"日";
         subtitle.Text=showProgress||showVisits?Ui.Stamp(today):"星期"+"日一二三四五六"[(int)today.DayOfWeek]+"  ·  农历"+Dates.Lunar(today);
         standardActions.Visibility=showVisits?Visibility.Collapsed:Visibility.Visible;
         visitActions.Visibility=showVisits?Visibility.Visible:Visibility.Collapsed;
@@ -226,14 +237,15 @@ public partial class MainWindow: Window {
         DrawRail();
         string q=search.Text.Trim();
         var shown=Ordered(book.Items.Where(x=>Matches(x,filter)&&
-          (q.Length==0||(x.Title+" "+x.Category+" "+x.Note+" "+x.Date.ToString("yyyy-MM-dd")).IndexOf(q,StringComparison.CurrentCultureIgnoreCase)>=0))).ToList();
+          (q.Length==0||(x.Title+" "+x.Category+" "+x.Note+" "+x.Date.ToString("yyyy-MM-dd")+
+              (x.IsLunar?" 农历"+Dates.LunarFull(x.Date):"")).IndexOf(q,StringComparison.CurrentCultureIgnoreCase)>=0))).ToList();
         groupName.Text=q!=""?"搜索结果":filter;totals.Text=shown.Count.ToString();
         MarkView(listViewButton,!inMonth&&!showProgress,false);MarkView(monthViewButton,inMonth,true);
         bool alternate=inMonth||showProgress||showVisits;
         for(int k=1;k<main.Children.Count-1;k++)main.Children[k].Visibility=alternate?Visibility.Collapsed:Visibility.Visible;
         monthArea.Visibility=alternate?Visibility.Visible:Visibility.Collapsed;
         monthArea.Child=showVisits?VisitsPanel():showProgress?ProgressPanel():inMonth?MonthPanel(shown):null;
-        UpdateWindows();
+        UpdateWidget();
         if(alternate)return;
         sortName.Text=sortNames[book.Sort];
         var picked=shown.Find(x=>x.Id==book.FocusId)??shown.FirstOrDefault();
@@ -270,10 +282,12 @@ public partial class MainWindow: Window {
         }
         var desc=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=Ui.M(0,0,10)};
         var heading=Ui.T(item.Title,15,"Ink",true);heading.ToolTip=item.Title;desc.Children.Add(heading);
-        var dateRow=Ui.Row(Ui.T(Ui.Stamp(Dates.Occurs(item,today)),12,"Hint"));dateRow.Margin=Ui.M(0,4);
-        if(item.Repeat!=0){
+        var occurrence=Dates.Occurs(item,today);
+        var dateRow=Ui.Row(Ui.T(Ui.Stamp(item,occurrence),12,"Hint"));dateRow.Margin=Ui.M(0,4);
+        if(item.IsLunar)dateRow.ToolTip="公历"+Ui.Stamp(occurrence);
+        if(item.Frequency!=0){
             var arrow=Ui.Icon("repeat",13,"Hint");arrow.Margin=Ui.M(12,0,4);
-            dateRow.Children.Add(arrow);dateRow.Children.Add(Ui.T(Dates.RepeatName(item.Repeat),12,"Hint"));
+            dateRow.Children.Add(arrow);dateRow.Children.Add(Ui.T(Dates.RepeatName(item.Frequency),12,"Hint"));
         }
         if(item.Alert>=0){var bell=Ui.Icon("bell",13,"Hint");bell.Margin=Ui.M(9);bell.ToolTip=Ui.Reminder(item.Alert);dateRow.Children.Add(bell);}
         desc.Children.Add(dateRow);Ui.Put(line,desc,1);

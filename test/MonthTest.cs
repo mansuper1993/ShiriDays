@@ -29,21 +29,21 @@ static Button CheckCell(FrameworkElement root,string date,string shortDate,strin
  Check(AutomationProperties.GetName(button)==tip);
  var grid=(Grid)button.Content;
  if(shortDate==""){
-  Check(!button.IsEnabled&&!tip.Contains("农历")&&grid.Children.Count==1);
+  Check(!button.IsEnabled&&!tip.Contains("农历")&&Walk<TextBlock>(grid,t=>t.Text==int.Parse(date.Substring(8)).ToString())!=null);
   return button;
  }
  var number=Walk<TextBlock>(button,t=>t.Text==int.Parse(date.Substring(8)).ToString());
  var lunar=Walk<TextBlock>(button,t=>t.Text==shortDate);
  Check(button.IsEnabled&&number!=null&&lunar!=null&&tip.Contains("农历"+fullDate));
  Check(lunar.ActualWidth>=lunar.FontSize*shortDate.Length-1);
- Check(compact ? Grid.GetRow(lunar)==Grid.GetRow(number)&&Grid.GetColumn(lunar)>Grid.GetColumn(number)
-               : Grid.GetRow(lunar)>Grid.GetRow(number)&&Grid.GetColumn(lunar)==Grid.GetColumn(number));
+ Check(Grid.GetRow(lunar)>Grid.GetRow(number)&&Grid.GetColumn(lunar)==Grid.GetColumn(number));
+ Check(lunar.TranslatePoint(new Point(),button).Y>number.TranslatePoint(new Point(),button).Y);
  return button;
 }
 static void ArrangeMonth(Border border,int width,int height){
  border.Measure(new Size(width,height));border.Arrange(new Rect(0,0,width,height));border.UpdateLayout();
 }
-static void Check(bool b){if(!b) throw new Exception("bad");}
+static void Check(bool b,[System.Runtime.CompilerServices.CallerLineNumber] int line=0){if(!b) throw new Exception("Month check at "+line);}
 [STAThread]public static void Main(){
 var app=new Application();Ui.Theme(false);var w=new MainWindow();
 var items=new List<DayItem> {
@@ -77,21 +77,22 @@ using(var f=System.IO.File.Create("test/Month"+i+".png"))enc.Save(f);
 if(i<=1){
  CheckCell(view,"2026.12.31","廿三","冬月廿三",small);
  CheckCell(view,"2027.01.08","腊月","腊月初一",small);
- var selected=CheckCell(view,"2027.01.20","十三","腊月十三",small);
+ var selected=CheckCell(view,"2027.01.20","大寒","腊月十三",small);
  var more=Walk<TextBlock>(selected,t=>t.Text=="+1");
- Check(more!=null&&Grid.GetRow((Grid)more.Parent)==(small?1:2));
- Check(Walk<TextBlock>(selected,t=>t.Text=="年会致辞排练")!=null);
+ Check(more!=null&&Grid.GetRow((Grid)more.Parent)==(small?0:1));
+ Check(((string)selected.ToolTip).Contains("年会致辞排练"));
+ if(!small)Check(Walk<TextBlock>(selected,t=>t.Text=="年会致辞排练")!=null);
 }
 if(i==2){
  CheckCell(view,"1901.02.18","","",false);
- CheckCell(view,"1901.02.19","正月","正月初一",false);
+ CheckCell(view,"1901.02.19","春节","正月初一",false);
 }
 if(i==3){
  CheckCell(view,"2099.12.31","二十","冬月二十",false);
  CheckCell(view,"2100.01.01","","",false);
 }
 if(i==4){
- CheckCell(view,"2028.01.26","正月","正月初一",true);
+ CheckCell(view,"2028.01.26","春节","正月初一",true);
  // Six rows need the compact layout at this height, the next month's five fit normally.
  ArrangeMonth(border,560,550);
  CheckCell(view,"2028.02.01","初七","正月初七",true);
@@ -100,6 +101,7 @@ if(i==4){
  CheckCell(view,"2028.02.01","初七","正月初七",false);
 }
 if(i==5){
+ Check(Walk<Button>(view,b=>new[]{"农历","公历"}.Contains(b.Content as string))==null);
  CheckCell(view,"2025.07.25","闰六月","闰六月初一",true);
  ArrangeMonth(border,760,640);
  CheckCell(view,"2025.07.25","闰六月","闰六月初一",false);

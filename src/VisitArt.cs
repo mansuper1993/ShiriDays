@@ -71,46 +71,42 @@ namespace Shiri
     {
         internal static string Number(int n) { return n.ToString("N0",CultureInfo.InvariantCulture); }
         static string Warm { get { return Ui.Dark ? "#FF947C" : "#C34430"; } }
-        internal static FrameworkElement Miniature(VisitPlan plan, DateTime day, FloatStyle style)
+        internal static FrameworkElement Miniature(VisitPlan plan, DateTime day, LocalChoices style)
         {
-            var surface=new Grid { Background=Ui.Hex(style.Plain?"#01000000":"#382239") };
-            surface.SizeChanged+=delegate {surface.Clip=new RectangleGeometry(new Rect(surface.RenderSize),15,15);};
-            if(!style.Plain)surface.Children.Add(new VisitSunset(Ui.Dark));
-            string ink=style.Plain&&style.DarkText?"#172128":"#FFF5EB";
-            var lines=new StackPanel {Margin=Ui.M(18,0,8),VerticalAlignment=VerticalAlignment.Center};
-            if(style.Plain)lines.Effect=Looks.FloatingShadow(style.DarkText);
-            if(plan==null)lines.Children.Add(Ui.T("见面计划暂不可用",14,ink,true));
-            else
-            {
-                int left=plan.Remaining(day);
-                lines.Children.Add(Ui.T("和"+VisitPlan.Names[plan.Person]+(left>0?"预计还能见":"的见面计划"),15,ink,true));
-                string text=left>0?Number(left):"已到期";
-                var digits=Ui.T(text,left==0?30:text.Length>4?36:49,style.Plain?ink:"#FFCE98",true);
-                digits.Name="VisitMiniCount";
-                if(left!=0)digits.FontFamily=new FontFamily("Segoe UI Bold");
-                var unit=Ui.T(left==0?"":"面",18,ink,true);
-                unit.Margin=Ui.M(7,14);
-                var number=Ui.Row(digits,unit);number.Height=66;lines.Children.Add(number);
-                if(left>0)
-                {
-                    var time=Ui.GridOf("*,*","4");time.Width=142;time.HorizontalAlignment=HorizontalAlignment.Left;
-                    time.ColumnDefinitions[0].Width=new GridLength(plan.Lifetime-left,GridUnitType.Star);
-                    time.ColumnDefinitions[1].Width=new GridLength(left,GridUnitType.Star);
-                    Ui.Put(time,Ui.Block(style.Plain&&style.DarkText?"#60172128":"#58FFFFFF",2));
-                    Ui.Put(time,Ui.Block(style.Plain?ink:"#FFA777",2),1);
-                    time.Margin=Ui.M(0,1,0,8);lines.Children.Add(time);
-                }
-                lines.Children.Add(Ui.T(left==0?"双击调整计划":plan.Cadence+"  ·  计划到 "+plan.Until+" 岁",12,ink));
-            }
-            surface.Children.Add(lines);return surface;
+            int left = plan.Remaining(day);
+            var theme = new DayItem { Cover = "dusk", Title = "与" + plan.Name + "相聚" };
+            string status = left == 0 ? "已到期" : "约";
+            string detail = left == 0 ? "双击查看见面计划" :
+                plan.Cadence + "  ·  计划到 " + plan.Until + " 岁";
+            return Looks.Counter(theme, status, Number(left), left == 0 ? "" : "面", detail,
+                true, style.Plain, style.DarkText, "VisitMiniCount");
+        }
+        private static Grid Sunset(int height)
+        {
+            var surface=new Grid { Height=height, Background=Ui.Hex("#382239") };
+            surface.SizeChanged+=delegate {surface.Clip=new RectangleGeometry(new Rect(surface.RenderSize),17,17);};
+            surface.Children.Add(new VisitSunset(Ui.Dark));
+            return surface;
+        }
+        internal static FrameworkElement Overview(int people, int yearVisits)
+        {
+            var surface=Sunset(132);
+            var body=new StackPanel { Margin=Ui.M(26), VerticalAlignment=VerticalAlignment.Center };
+            body.Children.Add(Ui.T(Number(people)+" 份见面计划",24,"#FFF3ED",true));
+            var caption=Ui.T(yearVisits>0 ? "未来一年，约有 "+Number(yearVisits)+" 次相聚" :
+                "打开计划，可以调整见面频率和规划年龄",14,"#FFDCBC");
+            caption.Name="VisitYearEstimate";
+            caption.Margin=Ui.M(0,8);
+            body.Children.Add(caption);
+            surface.Children.Add(body);
+            return surface;
         }
         internal static FrameworkElement Banner(VisitPlan plan, DateTime date, bool demo)
         {
             int left=plan.Remaining(date);
-            string who=VisitPlan.Names[plan.Person];
-            var surface=new Grid { Height=198, Background=Ui.Hex("#382239"), Name="VisitBanner" };
-            surface.SizeChanged+=delegate {surface.Clip=new RectangleGeometry(new Rect(surface.RenderSize),17,17);};
-            surface.Children.Add(new VisitSunset(Ui.Dark));
+            string who=plan.Name;
+            var surface=Sunset(198);
+            surface.Name="VisitBanner";
             var body = new StackPanel { Margin=Ui.M(26,0,12), VerticalAlignment=VerticalAlignment.Center, HorizontalAlignment=HorizontalAlignment.Left };
             var head = Ui.Row();
             if(demo)
@@ -119,16 +115,29 @@ namespace Shiri
                 badge.Padding=new Thickness(7,3,7,3);badge.Margin=Ui.M(0,0,9);
                 head.Children.Add(badge);
             }
-            head.Children.Add(Ui.T(left==0?"和"+who+"的见面计划":"和"+who+"，预计还能见",18,"#FFF3ED",true));
+            var heading=Ui.T("与"+who+"相聚",who.Length>12?15:18,"#FFF3ED",true);
+            heading.ToolTip=heading.Text;
+            heading.MaxWidth=262;
+            heading.TextWrapping=TextWrapping.Wrap;
+            heading.TextTrimming=TextTrimming.None;
+            head.Children.Add(heading);
             body.Children.Add(head);
             string text=left==0?"已到期":Number(left);
             double size=left==0?39:text.Length>=6?52:text.Length>=5?60:78;
             var count=Ui.T(text,size,"#FFCC9E",true);
             count.Name="VisitCount";
+            TextOptions.SetTextFormattingMode(count,TextFormattingMode.Ideal);
             if(left>0)count.FontFamily=new FontFamily("Segoe UI Bold");
             var unit=Ui.T(left==0?"":"面",26,"#FFE7D8",true);
             unit.Margin=Ui.M(11,Math.Max(0,(size-26)*.63));
-            var number=Ui.Row(count,unit);
+            var number=Ui.Row();
+            if(left>0)
+            {
+                var about=Ui.T("约",22,"#FFE7D8",true);
+                about.Margin=Ui.M(0,(size-22)*.63,10);
+                number.Children.Add(about);
+            }
+            number.Children.Add(count);number.Children.Add(unit);
             number.Height=100;
             number.Margin=Ui.M(-2,-4,0,2);
             body.Children.Add(number);
@@ -151,11 +160,8 @@ namespace Shiri
             int left=map.Left;
             var content=new StackPanel();
             var title=Ui.GridOf("*,a","24");
-            Ui.Put(title,Ui.T("一生的见面机会",17,"Ink",true));
-            DateTime origin=plan.Start.AddYears(-plan.Age);
-            double fraction=Math.Max(0,Math.Min(1,(date.Date-origin).TotalDays/(plan.End-origin).TotalDays));
-            string elapsed=(left==0?100:Math.Min(99.9,100*fraction)).ToString("0.0",CultureInfo.InvariantCulture);
-            var ratio=Ui.T("规划时间已过 "+elapsed+"%",14,Warm,true);
+            Ui.Put(title,Ui.T("相伴的时光",17,"Ink",true));
+            var ratio=Ui.T("规划时间已过 "+Ui.Percent(plan.ElapsedDays(date),plan.TotalDays),14,Warm,true);
             ratio.Name="VisitPercent";
             Ui.Put(title,ratio,1);
             content.Children.Add(title);
@@ -174,12 +180,12 @@ namespace Shiri
             symbol.Width=symbol.Height=38;symbol.HorizontalAlignment=HorizontalAlignment.Left;Ui.Put(insight,symbol);
             int loss=left-plan.Remaining(date.AddYears(1));
             var label=new StackPanel { Margin=Ui.M(8),VerticalAlignment=VerticalAlignment.Center };
-            string message=left==0?"规划日期已到，见面依然可以继续。":plan.End<=date.AddYears(1)?
-                "规划期内只剩 "+Number(left)+" 面。":"再等一年，就少了约 "+Number(loss)+" 面。";
+            string message=left==0?"计划已到期，相逢还可继续。":plan.End<=date.AddYears(1)?
+                "到计划结束，约有 "+Number(left)+" 次相聚。":"往后一年，约有 "+Number(loss)+" 次相聚。";
             var line=Ui.T(message,15,Warm,true);
             line.Name="VisitDelay";
             label.Children.Add(line);
-            string action="下一次见面，别只说“有空再约”。";
+            string action="挑个好日子，约下一面。";
             if(left>0 && plan.Period==0 && plan.Times<365)
             {
                 var more=new VisitPlan {Person=plan.Person,Start=plan.Start,Age=plan.Age,Until=plan.Until,Times=plan.Times+1,Period=0};
@@ -201,7 +207,7 @@ namespace Shiri
         {
             var content=new StackPanel {Margin=new Thickness(24,19,24,16)};
             var top=Ui.GridOf("*,a","27");
-            var brand=Ui.Row(Ui.Icon("hourglass",17,Warm),Ui.T("  还能见几面",16,"Ink",true));
+            var brand=Ui.Row(Ui.Icon("hourglass",17,Warm),Ui.T("  相逢有期",16,"Ink",true));
             Ui.Put(top,brand);
             Ui.Put(top,Ui.T("拾日    /    "+date.ToString("yyyy.MM.dd",CultureInfo.InvariantCulture),13,"Subtext"),1);
             top.Margin=Ui.M(2,0,2,14);content.Children.Add(top);
@@ -234,7 +240,7 @@ namespace Shiri
                 var body=new Rect(2,2,252,252);
                 var color=new LinearGradientBrush(Ui.Hex("#392438").Color,Ui.Hex("#822E3B").Color,75);
                 dc.DrawRoundedRectangle(color,null,body,54,54);
-                if(size>=48)Type(dc,VisitPlan.Names[plan.Person]+" · 约剩",30,46,"#FFE4D1","Microsoft YaHei UI");
+                if(size>=48)Type(dc,plan.Name+" · 约",30,46,"#FFE4D1","Microsoft YaHei UI");
                 var digit=left.ToString(CultureInfo.InvariantCulture);
                 Type(dc,left==0?"到期":digit,left==0?75:size<48?166:122,size<48?111:128,"#FFE4C1",left==0?"Microsoft YaHei UI":"Segoe UI");
                 double portion=(double)left/plan.Lifetime;

@@ -13,10 +13,15 @@ using Forms=System.Windows.Forms;
 
 [assembly:AssemblyTitle("拾日")]
 [assembly:AssemblyProduct("拾日 · 倒数日与纪念日")]
-[assembly:AssemblyVersion("1.3.1.0")]
+[assembly:AssemblyVersion(Shiri.Program.Version + ".0")]
 
 namespace Shiri {
 class Program {
+    internal const string Version = "1.5.0";
+    internal const string AppName = "拾日 " + Version;
+    internal static string DataPath(string localFolder){
+        return Path.Combine(localFolder,"ShiriDays",Version,"days.json");
+    }
     // A corrupt main file may still have a readable backup with the user's theme.
     internal static bool EarlyTheme(string file){
         foreach(string path in new[]{file,file+".bak"}){
@@ -35,12 +40,6 @@ class Program {
                 @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",1);
             return value is int&&(int)value==0;
         }catch(Exception){return false;}
-    }
-
-    internal static Notice OlderVersion(){
-        return Notice.Create(null,NoticeKind.Info,"旧版拾日仍在运行",
-            "请右键任务栏托盘中的拾日图标，选择「退出拾日」，然后打开新版。原有日子会自动保留。",
-            "打开新版","取消");
     }
 
     internal static Notice Recovery(string file){
@@ -82,35 +81,17 @@ class Program {
     [STAThread]
     static void Main(string[] args){
         bool login=StartupSettings.FromLogin(args);
-        string file=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ShiriDays","days.json");
+        string file=DataPath(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
         bool primary;
-        using(var gate=new Mutex(true,@"Local\ShiriDays_CAE155E4_Book",out primary))
-        using(var wake=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\ShiriDays_CAE155E4_Show")){
+        using(var gate=new Mutex(true,@"Local\ShiriDays_CAE155E4_Book_"+Version,out primary))
+        using(var wake=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\ShiriDays_CAE155E4_Show_"+Version)){
             if(!primary){
-                // Windows may run the shortcut after the user has already opened the app.
-                if(login)return;
-                bool newer;
-                using(var probe=new EventWaitHandle(false,EventResetMode.ManualReset,@"Local\ShiriDays_CAE155E4_v131",out newer)){
-                    if(!newer){wake.Set();return;}
-                }
+                if(!login)wake.Set();
+                return;
             }
             // The first WPF window may be a startup prompt. Closing it must not stop the dispatcher.
             var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
             Ui.Theme(false);
-            if(!primary){
-                Ui.Theme(EarlyTheme(file));
-                wake.Set();
-                while(true){
-                    if(!OlderVersion().Present())return;
-                    try{if(gate.WaitOne(400))break;}catch(AbandonedMutexException){break;}
-                }
-            }
-            using(var lunarVersion=new EventWaitHandle(false,EventResetMode.ManualReset,@"Local\ShiriDays_CAE155E4_v131"))
-            using(var visitsVersion=new EventWaitHandle(false,EventResetMode.ManualReset,@"Local\ShiriDays_CAE155E4_v130"))
-            using(var version=new EventWaitHandle(false,EventResetMode.ManualReset,@"Local\ShiriDays_CAE155E4_v122"))
-            using(var dialogs=new EventWaitHandle(false,EventResetMode.ManualReset,@"Local\ShiriDays_CAE155E4_v121"))
-            using(var prior=new EventWaitHandle(false,EventResetMode.ManualReset,@"Local\ShiriDays_CAE155E4_v12"))
-            using(var previous=new EventWaitHandle(false,EventResetMode.ManualReset,@"Local\ShiriDays_CAE155E4_v11"))
             try{
                 Book book=OpenBook(file);
                 if(book==null)return;
@@ -151,8 +132,7 @@ public partial class MainWindow {
     void StartServices(){
         if(launched||exiting)return;
         launched=true;
-        if(book.Widget&&book.Items.Any())OpenWidget();
-        RestoreDetached();
+        if(book.Widget&&HasWidgetCards())OpenWidget();
         NotifyDue(DateTime.Now);clock.Start();
         if(!String.IsNullOrEmpty(startup.Error))
             Balloon("开机自启未能启用","拾日已正常打开。请在「偏好设置」的「启动」中查看原因。");
@@ -163,14 +143,13 @@ public partial class MainWindow {
             menu.Items.Add("打开拾日",null,delegate{ShowMain();});
             menu.Items.Add("新建日子",null,delegate{ShowMain();if(IsEnabled)Edit(null);});
             menu.Items.Add("显示 / 隐藏小窗",null,delegate{if(IsEnabled)ToggleWidget();});
-            menu.Items.Add("找回全部小窗",null,delegate{if(IsEnabled)FindWindows();});
-            menu.Items.Add("收起全部独立悬浮窗",null,delegate{if(IsEnabled)CloseDetached();});
+            menu.Items.Add("找回小窗",null,delegate{if(IsEnabled)ResetMini();});
             menu.Items.Add("时光进度",null,delegate{ShowMain();if(IsEnabled&&!showProgress)ToggleProgress();});
-            menu.Items.Add("还能见几面",null,delegate{ShowMain();if(IsEnabled&&!showVisits)ToggleVisits();});
+            menu.Items.Add("相逢有期",null,delegate{ShowMain();if(IsEnabled)ShowVisits();});
             menu.Items.Add("日期计算",null,delegate{ShowMain();if(IsEnabled)ShowDateTool();});
             menu.Items.Add(new Forms.ToolStripSeparator());
             menu.Items.Add("退出拾日",null,delegate{if(IsEnabled)Quit();else ShowMain();});
-            tray=new Forms.NotifyIcon{Icon=System.Drawing.Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location),Text="拾日 · 倒数日与纪念日",ContextMenuStrip=menu,Visible=true};
+            tray=new Forms.NotifyIcon{Icon=System.Drawing.Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location),Text=Program.AppName,ContextMenuStrip=menu,Visible=true};
             tray.MouseClick+=delegate(object s,Forms.MouseEventArgs a){if(a.Button==Forms.MouseButtons.Left)ShowMain();};
             tray.BalloonTipClicked+=delegate{ShowMain();};
         }catch{if(tray!=null)tray.Dispose();tray=null;}
@@ -195,7 +174,6 @@ public partial class MainWindow {
             Microsoft.Win32.SystemEvents.TimeChanged-=TimeChange;
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=DisplayChange;
             if(mini!=null)mini.Close();
-            CloseDetached();
             if(tray!=null){tray.Visible=false;tray.Dispose();tray=null;}
         };
     }
@@ -212,7 +190,6 @@ public partial class MainWindow {
         Dispatcher.BeginInvoke(new Action(delegate{
             if(exiting)return;
             if(mini!=null)mini.FitWorkArea(false);
-            foreach(var w in detached.Values)w.FitWorkArea(false);
         }));
     }
     internal void Quit(){exiting=true;Close();}
@@ -251,19 +228,26 @@ public partial class MainWindow {
         foreach(var d in due)d.LastAlert=now.Date.AddDays(d.Alert).ToString("yyyyMMdd")+"-"+d.Alert;
         Persist(true);
     }
-    internal void FocusDay(DayItem d){
-        book.FocusId=d.Id;book.Widget=true;Persist();Refresh();OpenWidget();
+    internal void SelectWidgetCard(string id){
+        bool visit=VisitIndex(id)>=0;
+        string contact=visit?id:"";
+        if(choices.MainVisit!=contact){choices.MainVisit=contact;SaveChoices();}
+        if(!visit)book.FocusId=id;
+        if(!book.Widget||!visit){book.Widget=true;Persist();}
+        Refresh();
+        if(mini==null)OpenWidget();
     }
     internal void OpenWidget(){
         if(mini==null){
-            mini=new Mini(this);if(book.WidgetX==-32000)PlaceAvailable(mini);
+            mini=new Mini(this);
+            if(testing){mini.Topmost=false;mini.Opacity=0;}
             mini.Closed+=delegate{mini=null;if(book.Widget&&!exiting){book.Widget=false;Persist();DrawRail();}};
             mini.Show();
         }else{mini.UpdateCard();mini.Show();}
     }
     internal void ToggleWidget(){
         if(mini!=null){mini.Close();return;}
-        if(!book.Items.Any()){ShowMain();Edit(null);if(!book.Items.Any())return;}
+        if(!HasWidgetCards()){ShowMain();Edit(null);if(!HasWidgetCards())return;}
         book.Widget=true;Persist();OpenWidget();DrawRail();
     }
 }
@@ -271,17 +255,15 @@ public partial class MainWindow {
 public partial class Mini:Window {
     readonly MainWindow host;
     readonly Grid scene;
-    public Mini(MainWindow parent):this(parent,parent.layoutState.Main){}
-    internal Mini(MainWindow parent,FloatStyle state){
-        style=state;
+    public Mini(MainWindow parent){
         host=parent;Title="拾日 · 桌面小窗";Ui.WindowStyleFor(this);
-        Topmost=Independent?state.Top:parent.book.WidgetTop;
+        Topmost=parent.book.WidgetTop;
         WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;AllowsTransparency=true;Background=Brushes.Transparent;
         Width=366;Height=158;ShowInTaskbar=false;ShowActivated=false;
         WindowStartupLocation=WindowStartupLocation.Manual;
         var area=SystemParameters.WorkArea;
         Left=area.Right-Width-24;Top=area.Top+30;
-        int startX=Independent?state.X:parent.book.WidgetX,startY=Independent?state.Y:parent.book.WidgetY;
+        int startX=parent.book.WidgetX,startY=parent.book.WidgetY;
         if(startX!=-32000&&startY!=-32000){
             double x=startX,y=startY;
             if(x>=SystemParameters.VirtualScreenLeft&&x+Width<=SystemParameters.VirtualScreenLeft+SystemParameters.VirtualScreenWidth&&
@@ -291,20 +273,20 @@ public partial class Mini:Window {
         Loaded+=delegate{if(!host.testing)FitWorkArea(false);};
         UpdateCard();
     }
-    public void UpdateCard(){
-        var set=host.Ordered(host.book.Items).ToList();
-        int person=MainWindow.VisitIndex(style.Id);
-        var plan=person<0?null:host.FindVisit(person);
-        var d=set.Find(x=>x.Id==(Independent?style.Id:host.book.FocusId));
-        if(person<0&&d==null&&(Independent||set.Count==0))return;
-        if(person<0&&d==null)d=set[0];
-        Title=person>=0?"拾日 · 和"+VisitPlan.Names[person]+"见面":Independent?"拾日 · "+d.Title:"拾日 · 桌面小窗";
+    public void UpdateCard(){UpdateCard(host.WidgetCards());}
+    internal void UpdateCard(List<WidgetCard> set){
+        var card=set.Find(x=>x.Id==style.MainVisit)??set.Find(x=>x.Id==host.book.FocusId)??set.FirstOrDefault();
+        if(card==null)return;
+        var plan=card.Plan;
+        Title="拾日 · "+card.Title;
         Ui.WindowStyleFor(this);Background=Brushes.Transparent;
-        FrameworkElement tile=person>=0?VisitArt.Miniature(plan,host.today,style):
-            (FrameworkElement)Looks.Surface(d,host.today,true,style.Plain,style.DarkText);
+        FrameworkElement tile=plan!=null?VisitArt.Miniature(plan,host.today,style):
+            Looks.Surface(card.Day,host.today,true,style.Plain,style.DarkText);
         Action open=delegate{
             host.ShowMain();
-            if(person>=0&&host.IsEnabled){host.selectedPerson=person;if(!host.showVisits)host.ToggleVisits();else host.Refresh();}
+            if(!host.IsEnabled)return;
+            if(plan!=null)host.ShowVisits(plan.Person);
+            else host.ShowWidgetDay(card.Day);
         };
         tile.MouseLeftButtonDown+=delegate(object o,MouseButtonEventArgs e){
             if(e.ClickCount==2){open();return;}
@@ -314,15 +296,13 @@ public partial class Mini:Window {
             }
         };
         Action<int> cycle=step=>{
-            int n=(set.IndexOf(d)+step+set.Count)%set.Count;
-            host.book.FocusId=set[n].Id;host.Persist();host.Refresh();
+            int n=(set.IndexOf(card)+step+set.Count)%set.Count;
+            host.SelectWidgetCard(set[n].Id);
         };
         var controls=Ui.Row();
-        if(!Independent){
-            controls.Children.Add(Ui.IconBtn("left",()=>cycle(-1),"上一个日子",25));
-            controls.Children.Add(Ui.IconBtn("right",()=>cycle(1),"下一个日子",25));
-            controls.Children.Add(Ui.IconBtn("list",SwapMode,host.choices.Multi?"切换为单日卡片":"同时显示 3 个日子",25,host.choices.Multi?"Brand":"Hint"));
-        }
+        controls.Children.Add(Ui.IconBtn("left",()=>cycle(-1),"上一张卡片",25));
+        controls.Children.Add(Ui.IconBtn("right",()=>cycle(1),"下一张卡片",25));
+        controls.Children.Add(Ui.IconBtn("list",SwapMode,style.Multi?"切换到单卡模式（仅 1 张）":"切换到多卡模式（最多 3 张）",25,style.Multi?"Brand":"Hint"));
         controls.Children.Add(Ui.IconBtn("drop",TogglePlain,style.Plain?"恢复封面":"透明无底色",25,style.Plain?"Brand":"Hint"));
         if(style.Plain)controls.Children.Add(Ui.IconBtn("contrast",ToggleInk,"切换黑白字",25));
         controls.Children.Add(Ui.IconBtn("top",ToggleTop,Topmost?"取消小窗置顶":"小窗置顶",25,Topmost?"Brand":"Hint"));
@@ -330,7 +310,7 @@ public partial class Mini:Window {
         controls.Children.Add(Ui.IconBtn("x",Close,"收起此窗口",25));
         var bar=Ui.Block("Panel",10,controls);bar.Padding=new Thickness(3);bar.Margin=Ui.M(0,7,7,0);bar.VerticalAlignment=VerticalAlignment.Top;
         bar.HorizontalAlignment=HorizontalAlignment.Right;
-        var body=Independent?tile:MakeBody(tile,d,set);
+        var body=MakeBody(tile,card,set);
         if(!style.Plain)body.Effect=new System.Windows.Media.Effects.DropShadowEffect{Direction=270,ShadowDepth=2,BlurRadius=7,Opacity=.21};
         body.Opacity=host.choices.Opacity/100.0;
         scene.Children.Clear();scene.Children.Add(body);scene.Children.Add(bar);

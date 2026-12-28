@@ -129,7 +129,8 @@ public partial class MainWindow {
                 dc.DrawText(number, new Point(230, baseline - number.Baseline));
                 dc.DrawText(unit, new Point(254 + number.Width, baseline - unit.Baseline));
             }
-            var dateText = CardText(date.ToString("yyyy 年 M 月 d 日", CultureInfo.InvariantCulture), 52, ink, true);
+            var dateText = CardText(item.IsLunar ? "农历"+Dates.LunarFull(date) :
+                date.ToString("yyyy 年 M 月 d 日", CultureInfo.InvariantCulture), 52, ink, true);
             dc.DrawText(dateText, new Point(111, 887 - dateText.Height / 2));
             var weekday = CardText("星期" + "日一二三四五六"[(int)date.DayOfWeek], 38, soft);
             dc.DrawEllipse(accent, null, new Point(151 + dateText.Width, 888), 5, 5);

@@ -35,7 +35,7 @@ namespace Shiri
                     if (!index.TryGetValue(hit, out bucket))
                         index[hit] = bucket = new List<DayItem>();
                     bucket.Add(item);
-                    if (item.Repeat == 0 || hit == last) break;
+                    if (item.Frequency == 0 || hit == last) break;
                     cursor = hit.AddDays(1);
                 }
             }
@@ -78,7 +78,7 @@ namespace Shiri
                 layout.RowDefinitions[2].Height = new GridLength(.34, GridUnitType.Star);
                 layout.RowDefinitions[2].MinHeight = 96;
                 layout.RowDefinitions[2].MaxHeight = 185;
-                var grid = Ui.GridOf("*", "46,23,*");
+                var grid = Ui.GridOf("*", "46,27,*");
                 grid.Margin = new Thickness(12, 3, 12, 5);
                 var top = Ui.GridOf("*,a", "*");
                 caption.Margin = Ui.M(6);
@@ -94,7 +94,7 @@ namespace Shiri
                 var weekdays = new UniformGrid { Columns = 7 };
                 for (int i = 0; i < 7; i++)
                 {
-                    var text = Ui.T("周" + "一二三四五六日"[i], 12, i > 4 ? "Brand" : "Hint");
+                    var text = Ui.T("一二三四五六日"[i].ToString(), 14, "Ink", true);
                     text.TextAlignment = TextAlignment.Center;
                     weekdays.Children.Add(text);
                 }
@@ -132,11 +132,11 @@ namespace Shiri
                 Choose(owner.monthPick);
             }
 
-            // Three lines (20 + 17 + 17), plus the margins and selection border.
-            // Keep the event line even on empty days so all dates stay aligned.
+            // Always stack both dates. On short rows mark events beside the
+            // circle and leave their full titles in the agenda below.
             bool UseCompactRows()
             {
-                return dates.ActualHeight < dates.Rows * 58;
+                return dates.ActualHeight < dates.Rows * 66;
             }
 
             void Choose(DateTime date)
@@ -205,52 +205,58 @@ namespace Shiri
                 bool current = date == DateTime.Today;
                 bool outside = date.Month != first.Month;
                 button.IsTabStop = selected;
-                button.Background = Ui.B(selected ? "Tint" : "Panel");
-                button.BorderBrush = Ui.B("Brand");
-                button.BorderThickness = new Thickness(selected || current ? 1 : 0);
-                var panel = compact ? Ui.GridOf("*,*", "18,15") : Ui.GridOf("*", "20,17,17");
+                button.Background = System.Windows.Media.Brushes.Transparent;
+                var panel = Ui.GridOf("*", compact ? "*" : "46,17");
                 panel.VerticalAlignment = VerticalAlignment.Center;
-                var digit = Ui.T(date.Day.ToString(), 14,
-                    selected || current ? "Brand" : outside ? "Silver" : "Ink", selected || current);
-                digit.TextAlignment = compact ? TextAlignment.Right : TextAlignment.Center;
-                if (compact)
+                var both = Ui.GridOf("*", compact ? "17,15" : "21,19");
+                both.VerticalAlignment = VerticalAlignment.Center;
+                double size = compact ? 36 : 46;
+                if (selected || current)
                 {
-                    panel.ColumnDefinitions[0].Width = new GridLength(.85, GridUnitType.Star);
-                    digit.Margin = Ui.M(0, 0, 4);
+                    var circle = Ui.Block(selected ? "Brand" : "Panel", size / 2);
+                    circle.Width = circle.Height = size;
+                    circle.BorderBrush = Ui.B("Brand");
+                    circle.BorderThickness = new Thickness(1);
+                    Ui.Put(panel, circle);
                 }
-                Ui.Put(panel, digit);
+                if (outside) both.Opacity = .45;
+                var digit = Ui.T(date.Day.ToString(), compact ? 14 : 16,
+                    selected ? "BrandOn" : current ? "Brand" : "Ink");
+                digit.TextAlignment = TextAlignment.Center;
+                Ui.Put(both, digit);
+                Ui.Put(panel, both);
                 List<DayItem> items;
                 var tip = Ui.Stamp(date) + (current ? "  今天" : "");
-                string lunar = button.IsEnabled ? Dates.LunarShort(date) : "";
-                if (lunar.Length > 0)
+                if (button.IsEnabled)
                 {
-                    bool newMonth = lunar.EndsWith("月", StringComparison.Ordinal);
-                    var label = Ui.T(lunar, compact ? 11 : 12, outside ? "Silver" :
-                        newMonth || current || selected ? "Brand" : "Hint", newMonth);
-                    label.TextAlignment = compact ? TextAlignment.Left : TextAlignment.Center;
-                    Ui.Put(panel, label, compact ? 1 : 0, compact ? 0 : 1);
+                    var lunar = Dates.CalendarLabel(date);
+                    var label = Ui.T(lunar, compact ? (lunar.Length>2 && (current || selected) ? 10 : 11) : 13,
+                        selected ? "BrandOn" : "Subtext");
+                    label.TextAlignment = TextAlignment.Center;
+                    Ui.Put(both, label, 0, 1);
                     tip += "  ·  农历" + Dates.Lunar(date);
+                    if (lunar != Dates.LunarShort(date)) tip += "  ·  " + lunar;
                 }
                 if (entries.TryGetValue(date, out items))
                 {
                     var firstItem = items[0];
                     var brief = Ui.GridOf("a,*,a", "*");
                     brief.MaxWidth = 134;
-                    brief.HorizontalAlignment = HorizontalAlignment.Center;
-                    brief.Margin = compact ? new Thickness(1, 0, 1, 0) : new Thickness(3, 0, 3, 0);
+                    brief.HorizontalAlignment = compact ? HorizontalAlignment.Right : HorizontalAlignment.Center;
+                    brief.Margin = new Thickness(2, 0, 2, 0);
                     var dot = Ui.Block(Ui.Tone(firstItem.Category), 3);
                     dot.Width = dot.Height = 6;
-                    dot.Margin = Ui.M(0, 0, 4);
-                    Ui.Put(brief, dot);
-                    Ui.Put(brief, Ui.T(firstItem.Title, 11, outside ? "Hint" : "Ink"), 1);
+                    dot.Margin = Ui.M(0, 0, compact ? 0 : 4);
+                    if (!compact || items.Count==1) Ui.Put(brief, dot);
+                    if (!compact) Ui.Put(brief, Ui.T(firstItem.Title, 11, outside ? "Hint" : "Ink"), 1);
                     if (items.Count > 1)
                     {
-                        var more = Ui.T("+" + (items.Count - 1), 11, "Brand", true);
-                        more.Margin = Ui.M(2);
+                        string badge = compact && items.Count > 10 ? "…" : "+" + (items.Count - 1);
+                        var more = Ui.T(badge, 11, "Brand", true);
+                        more.Margin = Ui.M(compact ? 0 : 2);
                         Ui.Put(brief, more, 2);
                     }
-                    Grid.SetColumnSpan(brief, panel.ColumnDefinitions.Count);
-                    Ui.Put(panel, brief, 0, compact ? 1 : 2);
+                    Ui.Put(panel, brief, 0, compact ? 0 : 1);
                     tip += Environment.NewLine + String.Join(Environment.NewLine, items.Take(4).Select(x =>
                         x.Title.Length > 26 ? x.Title.Substring(0, 26) + "…" : x.Title));
                     if (items.Count > 4) tip += Environment.NewLine + "共 " + items.Count + " 项";
@@ -291,9 +297,10 @@ namespace Shiri
                     var name = Ui.T(item.Title, 14, "Ink", true);
                     name.Margin = Ui.M(6, 0, 10);
                     Ui.Put(line, name, 1);
-                    if (item.Repeat > 0)
+                    if (item.Frequency > 0 || item.IsLunar)
                     {
-                        var cycle = Ui.T(Dates.RepeatName(item.Repeat), 12, "Hint");
+                        var cycle = Ui.T(item.IsLunar ? (item.Frequency==0 ? "农历" : Dates.RepeatName(item.Frequency)+" · 农历")
+                            : Dates.RepeatName(item.Frequency), 12, "Hint");
                         cycle.Margin = Ui.M(0, 0, 16);
                         Ui.Put(line, cycle, 2);
                     }

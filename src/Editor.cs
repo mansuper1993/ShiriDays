@@ -7,7 +7,6 @@ using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
-using Calendar = System.Windows.Controls.Calendar;
 
 namespace Shiri
 {
@@ -16,12 +15,12 @@ namespace Shiri
         private static readonly string[] Covers = { "coast", "peaks", "dusk", "spring" };
         private static readonly string[] Styles = { "love", "birthday", "exam", "photo" };
         private const int PhotoIndex = 7;
-        private static readonly int[] Alerts = { -1, 0, 1, 3, 7 };
         private readonly DayItem item;
         private readonly FrameworkElement form;
-        private readonly TextBox nameBox, dateBox, noteBox;
-        private readonly ComboBox category, repeat, alert;
-        private readonly TextBlock datePreview, repeatHint, titleError;
+        private readonly TextBox nameBox, noteBox;
+        private readonly DayDateField dateField;
+        private readonly ComboBox category;
+        private readonly TextBlock titleError;
         private readonly RadioButton[] art = new RadioButton[8];
         private readonly string initialNote;
         private Slider zoom, xFocus, yFocus;
@@ -35,12 +34,12 @@ namespace Shiri
             return (T)form.FindName(name);
         }
 
-        public Editor(DayItem original)
+        public Editor(DayItem original, bool adding = false)
         {
             if (original == null) throw new ArgumentNullException("original");
             item = original;
             Ui.WindowStyleFor(this);
-            bool adding = String.IsNullOrWhiteSpace(item.Title);
+            adding = adding || String.IsNullOrWhiteSpace(item.Title);
             Title = (adding ? "添加日子" : "编辑日子") + " · 拾日";
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
             ResizeMode = ResizeMode.NoResize;
@@ -55,41 +54,43 @@ namespace Shiri
             nameBox = Field<TextBox>("NameBox");
             titleError = Field<TextBlock>("TitleError");
             category = Field<ComboBox>("CategoryBox");
-            dateBox = Field<TextBox>("DateBox");
-            datePreview = Field<TextBlock>("DatePreview");
-            repeat = Field<ComboBox>("RepeatBox");
-            repeatHint = Field<TextBlock>("RepeatHint");
-            alert = Field<ComboBox>("AlertBox");
+            dateField = new DayDateField(item);
+            Field<Border>("DateField").Child = dateField.View;
+            foreach (var name in new[] {"DateBox", "DatePreview", "DateStatus", "CalendarBox", "RepeatBox", "RepeatHint", "AlertBox", "OpenCalendar", "Picker", "Days"})
+                form.RegisterName(name, dateField.View.FindName(name));
             noteBox = Field<TextBox>("NoteBox");
             nameBox.Text = item.Title ?? "";
-            dateBox.Text = LunarPicker.Format(item.Date);
             noteBox.Text = item.Note ?? "";
             initialNote = noteBox.Text;
             category.ItemsSource = Ui.Categories;
             category.SelectedIndex = Math.Max(0, Array.IndexOf(Ui.Categories, item.Category));
-            repeat.ItemsSource = Enumerable.Range(0, 5).Select(Dates.RepeatName).ToArray();
-            repeat.SelectedIndex = item.Repeat;
-            alert.ItemsSource = Alerts.Select(Ui.Reminder).ToArray();
-            alert.SelectedIndex = Math.Max(0, Array.IndexOf(Alerts, item.Alert));
+            if (adding) FollowCategory();
+            category.SelectionChanged += delegate { QueuePreview(); };
             Field<CheckBox>("Pin").IsChecked = item.Pinned;
             ConfigureThemes();
             LayoutForm(Width < 900);
             form.SizeChanged += delegate { LayoutForm(form.ActualWidth < 885); };
 
             nameBox.TextChanged += delegate { titleError.Text = ""; QueuePreview(); };
-            dateBox.TextChanged += delegate { PreviewDay(); QueuePreview(); };
-            dateBox.LostKeyboardFocus += delegate
-            {
-                DateTime picked;
-                if (ReadDay(out picked)) dateBox.Text = LunarPicker.Format(picked);
-            };
-            repeat.SelectionChanged += delegate { PreviewDay(); QueuePreview(); };
-            Field<Button>("Today").Click += delegate { dateBox.Text = LunarPicker.Format(DateTime.Today); };
-            Field<Button>("Tomorrow").Click += delegate { dateBox.Text = LunarPicker.Format(DateTime.Today.AddDays(1)); };
-            LunarPicker.Attach(dateBox, Field<Button>("OpenCalendar"), Field<Popup>("Picker"), Field<Calendar>("Days"));
+            dateField.Changed += QueuePreview;
             Field<Button>("Save").Click += delegate { Commit(); };
             Loaded += delegate { nameBox.Focus(); nameBox.SelectAll(); };
-            PreviewDay();
+        }
+
+        private void FollowCategory()
+        {
+            var frequency = Field<ComboBox>("RepeatBox");
+            bool choosingDefault = false;
+            SelectionChangedEventHandler selectDefault = delegate {
+                choosingDefault = true;
+                frequency.SelectedIndex = DayItem.DefaultFrequency((string)category.SelectedItem);
+                choosingDefault = false;
+            };
+            category.SelectionChanged += selectDefault;
+            // A manual choice takes precedence for the rest of this draft.
+            frequency.SelectionChanged += delegate {
+                if (!choosingDefault) category.SelectionChanged -= selectDefault;
+            };
         }
 
         private void LayoutForm(bool stack)
@@ -274,47 +275,9 @@ namespace Shiri
             var draft = item.Copy();
             draft.Title = nameBox.Text.Trim();
             draft.Category = (string)category.SelectedItem;
-            draft.Repeat = Math.Max(0, repeat.SelectedIndex);
-            DateTime selected;
-            if (ReadDay(out selected)) draft.Date = selected;
+            dateField.ApplyTo(draft);
             ApplyTheme(draft);
             preview.Child = Looks.Preview(draft);
-        }
-
-        private bool ReadDay(out DateTime date)
-        {
-            if (!LunarPicker.TryParse(dateBox.Text, out date))
-                return false;
-            return date >= LunarPicker.First && date <= LunarPicker.Last;
-        }
-
-        private void PreviewDay()
-        {
-            DateTime selected;
-            if (!ReadDay(out selected))
-            {
-                datePreview.Foreground = Ui.B("Danger");
-                datePreview.Text = selected == DateTime.MinValue ? "请填写有效日期，如 2026-10-01" : "日期范围 1901-02-19 至 2099-12-31";
-                repeatHint.Text = "";
-                return;
-            }
-            datePreview.Foreground = Ui.B("Hint");
-            datePreview.Text = "星期" + "日一二三四五六"[(int)selected.DayOfWeek] + "   ·   农历" + Dates.Lunar(selected);
-            var draft = item.Copy();
-            draft.Date = selected;
-            draft.Repeat = Math.Max(0, repeat.SelectedIndex);
-            DateTime today = DateTime.Today;
-            if (draft.Repeat == 0)
-            {
-                repeatHint.Text = Ui.Summary((selected - today).Days);
-                repeatHint.ToolTip = null;
-                return;
-            }
-            DateTime next = Dates.Occurs(draft, today);
-            repeatHint.Text = "下次 " + LunarPicker.Format(next) + (draft.Repeat == 4 ? "  ·  " + Dates.Lunar(next) : "");
-            repeatHint.ToolTip = draft.Repeat == 4
-                ? "按所选公历日期对应的农历日重复。没有对应闰月时，取同名普通月。"
-                : "以首次选择的日期为准。月份天数不够时，取当月最后一天。";
         }
 
         private void Commit()
@@ -327,22 +290,14 @@ namespace Shiri
                 nameBox.SelectAll();
                 return;
             }
-            DateTime selected;
-            if (!ReadDay(out selected))
+            if (!dateField.ApplyTo(item))
             {
-                PreviewDay();
-                dateBox.Focus();
-                dateBox.SelectAll();
+                dateField.Input.Focus();
+                dateField.Input.SelectAll();
                 return;
             }
-            int notice = Alerts[alert.SelectedIndex];
-            if (notice != item.Alert || item.Date.Date != selected || item.Repeat != repeat.SelectedIndex)
-                item.LastAlert = "";
             item.Title = name;
-            item.Date = selected;
             item.Category = (string)category.SelectedItem;
-            item.Repeat = repeat.SelectedIndex;
-            item.Alert = notice;
             item.Pinned = Field<CheckBox>("Pin").IsChecked == true;
             if (noteBox.Text != initialNote) item.Note = noteBox.Text;
             ApplyTheme(item);

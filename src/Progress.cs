@@ -33,8 +33,8 @@ namespace Shiri
             var g = Ui.GridOf("*,a", "21,7,5");
             g.VerticalAlignment = VerticalAlignment.Center;
             Ui.Put(g, Ui.T("今年进度", 12, "Hint"));
-            Ui.Put(g, Ui.T(TimeView.Percent(passed, length), 13, "Brand", true), 1);
-            var line = TimeView.Meter(passed, length, 5, Ui.Dark ? "#324742" : "#D4E4DF");
+            Ui.Put(g, Ui.T(Ui.Percent(passed, length), 13, "Brand", true), 1);
+            var line = Ui.Meter(passed, length, 5, Ui.Dark ? "#324742" : "#D4E4DF");
             Grid.SetColumnSpan(line, 2);
             Ui.Put(g, line, 0, 2);
             return g;
@@ -43,27 +43,6 @@ namespace Shiri
         private static class TimeView
         {
             internal static int YearLength(DateTime now) { return DateTime.IsLeapYear(now.Year) ? 366 : 365; }
-            internal static string Percent(int passed, int total)
-            {
-                // Do not round a long plan up to 100% while some days are still left.
-                double percent = passed >= total ? 100 : Math.Min(99.9, 100.0 * passed / total);
-                return percent.ToString("0.0", CultureInfo.InvariantCulture) + "%";
-            }
-
-            internal static FrameworkElement Meter(int passed, int total, int height, string track)
-            {
-                var line = Ui.GridOf("*,*", "*");
-                passed = Math.Min(total, Math.Max(0, passed));
-                line.ColumnDefinitions[0].Width = new GridLength(passed, GridUnitType.Star);
-                line.ColumnDefinitions[1].Width = new GridLength(total - passed, GridUnitType.Star);
-                var fill = Ui.Block("Brand", height * .5);
-                Ui.Put(line, fill);
-                var bg = Ui.Block(track, height * .5, line);
-                bg.Height = height;
-                AutomationProperties.SetName(bg, Percent(passed, total));
-                return bg;
-            }
-
             internal static Border Card(UIElement contents)
             {
                 var box = Ui.Block("Panel", 16, contents);
@@ -127,12 +106,12 @@ namespace Shiri
                 var length = Ui.T((total == 366 ? "闰年  ·  " : "") + total + " 天", 13, subtle);
                 length.Margin = Ui.M(12, 2);
                 body.Children.Add(Ui.Row(label, length));
-                var number = Ui.T(Percent(done, total), 46, ink, true);
+                var number = Ui.T(Ui.Percent(done, total), 46, ink, true);
                 number.FontFamily = new FontFamily("Segoe UI Semibold");
                 number.Name = "YearPercent";
                 number.Margin = Ui.M(0, 0, 0, 10);
                 body.Children.Add(number);
-                var meter = Meter(done, total, 8, Ui.Dark ? "#3A5958" : "#BDDED6");
+                var meter = Ui.Meter(done, total, 8, Ui.Dark ? "#3A5958" : "#BDDED6");
                 body.Children.Add(meter);
                 var status = Ui.T("已过 " + done + " 天    ·    剩余 " + (total - done) + " 天（含今天）", 13, subtle);
                 status.Margin = Ui.M(0, 11);
@@ -182,8 +161,8 @@ namespace Shiri
                 panel.Children.Add(calendar);
                 var stats = Ui.GridOf("a,*,a", "21");
                 int done = date.Day - 1, length = DateTime.DaysInMonth(date.Year, date.Month);
-                Ui.Put(stats, Ui.T("本月进度  " + Percent(done, length), 13, "Brand", true));
-                var line = Meter(done, length, 5, DayTiles.Empty);
+                Ui.Put(stats, Ui.T("本月进度  " + Ui.Percent(done, length), 13, "Brand", true));
+                var line = Ui.Meter(done, length, 5, DayTiles.Empty);
                 line.Margin = Ui.M(15, 0, 15);
                 Ui.Put(stats, line, 1);
                 Ui.Put(stats, Ui.T("已过 " + done + " 天  /  共 " + length + " 天", 12, "Hint"), 2);
@@ -476,7 +455,7 @@ namespace Shiri
                 int total = (target - birth).Days, passed = (today - birth).Days;
                 var stats = Ui.GridOf("a,*,a", "41");
                 stats.Margin = Ui.M(0, 3, 0, 7);
-                var pct = Ui.T(TimeView.Percent(passed, total), 25, "Brand", true);
+                var pct = Ui.T(Ui.Percent(passed, total), 25, "Brand", true);
                 pct.Name = "LifePercent";
                 pct.FontFamily = new FontFamily("Segoe UI Semibold");
                 Ui.Put(stats, pct);
@@ -486,7 +465,7 @@ namespace Shiri
                 string remaining = passed >= total ? "已到达目标日期" : "还有 " + (total - passed) + " 天";
                 Ui.Put(stats, Ui.T(remaining, 13, "Hint"), 2);
                 panel.Children.Add(stats);
-                panel.Children.Add(TimeView.Meter(passed, total, 8, "Soft"));
+                panel.Children.Add(Ui.Meter(passed, total, 8, "Soft"));
                 var timeline = Ui.GridOf("*,a", "21");
                 timeline.Margin = Ui.M(0, 8);
                 Ui.Put(timeline, Ui.T(birth.ToString("yyyy.MM.dd", Culture) + "  ·  出生", 12, "Hint"));

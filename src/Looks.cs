@@ -140,6 +140,13 @@ public static class Looks {
     public static Border Surface(DayItem item,DateTime asOf,bool compact,bool plain,bool darkText=false){
         var date=Dates.Occurs(item,asOf);
         int delta=(date-asOf.Date).Days;
+        return Counter(item,Ui.When(delta),Math.Abs(delta).ToString(),delta==0?"":"天",
+            Ui.Stamp(item,date),compact,plain,darkText,"DayCount");
+    }
+    // A desktop card always has a title, a quantity (or status) and one caption.
+    // Use the same artwork, typography and contrast rules for both kinds of card.
+    internal static Border Counter(DayItem item,string lead,string value,string suffix,string caption,
+                                   bool compact,bool plain,bool darkText,string countName){
         bool night=plain?!darkText:Ui.Dark;
         bool photo=Name(item)=="photo";
         var root=Ui.Block("#01000000",plain?0:compact?14:17);
@@ -190,14 +197,17 @@ public static class Looks {
         var title=Ui.T(String.IsNullOrWhiteSpace(item.Title)?"我的日子":item.Title,compact?18:23,ink,true);
         title.ToolTip=item.Title;text.Children.Add(title);
         var row=Ui.Row();row.Margin=Ui.M(0,compact?3:4,0,compact?4:6);
-        if(delta==0)row.Children.Add(Ui.T("就是今天",compact?28:42,number,true));
-        else{
-            var prefix=Ui.T(Ui.When(delta),compact?14:18,ink,true);prefix.Margin=Ui.M(0,compact?14:25,compact?6:10);row.Children.Add(prefix);
-            var n=Ui.T(Math.Abs(delta).ToString(),compact?(Math.Abs(delta)>999?32:43):(Math.Abs(delta)>999?53:69),number,true);
-            n.FontFamily=new FontFamily("Segoe UI Semibold");n.Margin=Ui.M(0,-7);row.Children.Add(n);
-            var unit=Ui.T("天",compact?14:18,ink,true);unit.Margin=Ui.M(compact?6:10,compact?14:25);row.Children.Add(unit);
+        if(suffix==""){
+            var status=Ui.T(lead,compact?28:42,number,true);
+            status.Name=countName;row.Children.Add(status);
+        }else{
+            var prefix=Ui.T(lead,compact?14:18,ink,true);prefix.Margin=Ui.M(0,compact?14:25,compact?6:10);row.Children.Add(prefix);
+            var n=Ui.T(value,compact?(value.Length>3?32:43):(value.Length>3?53:69),number,true);
+            TextOptions.SetTextFormattingMode(n,TextFormattingMode.Ideal);
+            n.Name=countName;n.FontFamily=new FontFamily("Segoe UI Semibold");n.Margin=Ui.M(0,-7);row.Children.Add(n);
+            var unit=Ui.T(suffix,compact?14:18,ink,true);unit.Margin=Ui.M(compact?6:10,compact?14:25);row.Children.Add(unit);
         }
-        text.Children.Add(row);text.Children.Add(Ui.T(Ui.Stamp(date),compact?12:14,dim));
+        text.Children.Add(row);text.Children.Add(Ui.T(caption,compact?12:14,dim));
         if(plain)text.Effect=FloatingShadow(darkText);
         var v=new Viewbox{Child=text,Stretch=Stretch.Uniform,StretchDirection=StretchDirection.DownOnly,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Center,Margin=compact?new Thickness(18,16,14,17):new Thickness(30,16,26,16)};
         layout.Children.Add(v);return root;

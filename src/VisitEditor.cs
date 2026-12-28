@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -10,9 +11,10 @@ namespace Shiri
 {
     internal sealed class VisitEditor : Window
     {
-        private readonly int person;
+        private readonly VisitPlan[] plans;
         private readonly VisitPlan existing;
         private readonly DateTime today;
+        private readonly TextBox name = new TextBox { Name = "VisitName" };
         private readonly TextBox age = new TextBox { Name = "VisitAge" };
         private readonly TextBox until = new TextBox { Name = "VisitUntil" };
         private readonly TextBox times = new TextBox { Name = "VisitTimes" };
@@ -25,13 +27,12 @@ namespace Shiri
         private VisitPlan preview;
         internal VisitPlan Result { get; private set; }
 
-        internal VisitEditor(int person, VisitPlan existing, DateTime today)
+        internal VisitEditor(VisitPlan[] plans, VisitPlan existing, DateTime today)
         {
-            this.person = person;
+            this.plans = plans;
             this.existing = existing;
             this.today = today.Date;
-            string who = VisitPlan.Names[person];
-            Title = "和" + who + "的见面计划 · 拾日";
+            Title = (existing == null ? "添加人物" : "调整计划") + " · 相逢有期";
             ShowInTaskbar = false;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
             Width = Math.Min(490, SystemParameters.WorkArea.Width - 12);
@@ -45,20 +46,31 @@ namespace Shiri
             Content = root;
             Sheet.Apply(this);
 
+            name.Text = existing == null ? "" : existing.Name;
+            var person = Ui.GridOf("*,10,a", "21,8,42");
+            Ui.Put(person, Ui.T("见面的人", 14, "Ink", true));
+            Ui.Put(person, Field(name, "姓名或称呼", "", "输入姓名或称呼"), 0, 2);
+            var presets = Ui.MenuButton("VisitPresets", "常用称呼");
+            foreach (string who in VisitPlan.Names)
+            {
+                var entry = new MenuItem { Header = who, IsEnabled = !Taken(who) };
+                entry.Click += delegate { name.Text = who; age.Focus(); };
+                presets.ContextMenu.Items.Add(entry);
+            }
+            Ui.Put(person, presets, 2, 2);
+            person.Margin = Ui.M(0,0,0,18);
+            form.Children.Add(person);
             age.Text = existing == null ? "" : existing.CurrentAge(this.today).ToString();
             until.Text = existing == null ? "85" : existing.Until.ToString();
             times.Text = existing == null ? "4" : existing.Times.ToString();
             var ages = Ui.GridOf("*,16,*", "21,8,42");
-            string ageLabel = who + "现在的年龄";
+            const string ageLabel = "现在的年龄";
             Ui.Put(ages, Ui.T(ageLabel, 14, "Ink", true));
             Ui.Put(ages, Ui.T("规划到几岁", 14, "Ink", true), 2);
-            Ui.Put(ages, NumberField(age, ageLabel, "岁"), 0, 2);
-            Ui.Put(ages, NumberField(until, "规划到几岁", "岁"), 2, 2);
+            Ui.Put(ages, Field(age, ageLabel, "岁"), 0, 2);
+            Ui.Put(ages, Field(until, "规划到几岁", "岁"), 2, 2);
             form.Children.Add(ages);
-            var note = Ui.T("规划年龄由你设定，仅用于估算见面次数，不预测寿命。", 12, "Hint");
-            note.Margin = Ui.M(0, 8, 0, 21);
-            note.TextWrapping = TextWrapping.Wrap;
-            form.Children.Add(note);
+            ages.Margin = Ui.M(0,0,0,18);
 
             var frequency = Ui.GridOf("*,12,94", "21,8,42");
             Ui.Put(frequency, Ui.T("见面频率", 14, "Ink", true));
@@ -84,14 +96,14 @@ namespace Shiri
             var track = Ui.Block("Soft", 12, tabs);
             track.Padding = new Thickness(4);
             Ui.Put(frequency, track, 0, 2);
-            Ui.Put(frequency, NumberField(times, "见面次数", "次"), 2, 2);
+            Ui.Put(frequency, Field(times, "见面次数", "次"), 2, 2);
             form.Children.Add(frequency);
 
             var summary = Ui.GridOf("*,106,22", "a");
             var lines = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             var label = Ui.GridOf("16,7,*", "a");
             Ui.Put(label, Ui.Icon("纪念日", 16, "Danger", true));
-            var prompt = Ui.T("和" + who + "大约还能见", 15, "Ink", true);
+            var prompt = Ui.T("往后的相聚，约有", 15, "Ink", true);
             prompt.TextWrapping = TextWrapping.Wrap;
             Ui.Put(label, prompt, 2);
             lines.Children.Add(label);
@@ -105,7 +117,7 @@ namespace Shiri
             estimate.FontFamily = new FontFamily("Segoe UI Semibold");
             estimate.TextAlignment = TextAlignment.Right;
             Ui.Put(summary, estimate, 1);
-            var suffix = Ui.T("面", 16, "Danger", true);
+            var suffix = Ui.T("次", 16, "Danger", true);
             suffix.Margin = Ui.M(6, 12);
             Ui.Put(summary, suffix, 2);
             var card = Ui.Block("DangerTint", 14, summary);
@@ -127,13 +139,18 @@ namespace Shiri
             Ui.Put(actions, save, 3);
             Ui.Put(root, new Border { Child = actions, Padding = new Thickness(24, 15, 24, 16),
                 BorderBrush = Ui.B("Hair"), BorderThickness = new Thickness(0, 1, 0, 0) }, 0, 1);
-            foreach (var field in new[] { age, until, times })
+            foreach (var field in new[] { name, age, until, times })
                 field.TextChanged += delegate { Refresh(); };
             SelectPeriod(existing == null ? 0 : existing.Period);
-            Loaded += delegate { age.Focus(); };
+            Loaded += delegate { (existing == null ? name : age).Focus(); };
         }
 
-        private static Border NumberField(TextBox field, string name, string unit)
+        private bool Taken(string who)
+        {
+            return plans.Any(p => p != null && p != existing && String.Equals(p.Name, who, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static Border Field(TextBox field, string name, string unit, string prompt="请输入")
         {
             field.FontSize = 16;
             field.Background = Brushes.Transparent;
@@ -141,10 +158,10 @@ namespace Shiri
             field.CaretBrush = Ui.B("Brand");
             field.BorderThickness = field.Padding = new Thickness(0);
             field.VerticalContentAlignment = VerticalAlignment.Center;
-            field.MaxLength = 8;
+            field.MaxLength = unit == "" ? VisitPlan.NameLimit : 8;
             AutomationProperties.SetName(field, name);
             var line = Ui.GridOf("*,a", "*");
-            var placeholder = Ui.T("请输入", 13, "Hint");
+            var placeholder = Ui.T(prompt, 13, "Hint");
             placeholder.IsHitTestVisible = false;
             Ui.Put(line, placeholder);
             Ui.Put(line, field);
@@ -191,14 +208,18 @@ namespace Shiri
 
         private void Refresh()
         {
+            string who = name.Text.Trim();
             int current = Number(age), target = Number(until);
             bool keepStart = existing != null && current == existing.CurrentAge(today);
             var draft = new VisitPlan {
-                Person = person, Period = period, Times = Number(times), Until = target,
+                Name = who, Person = existing == null ? VisitStore.NewPerson(plans, who) : existing.Person,
+                Period = period, Times = Number(times), Until = target,
                 Age = keepStart ? existing.Age : current, Start = keepStart ? existing.Start : today
             };
             bool blank = String.IsNullOrWhiteSpace(age.Text);
-            string error = blank ? "请先填写" + VisitPlan.Names[person] + "现在的年龄。" :
+            string error = who.Length == 0 ? "请填写姓名或称呼。" :
+                Taken(who) ? "已有这个称呼，请换一个。" :
+                blank ? "请填写对方现在的年龄。" :
                 current < 0 || current > 149 ? "当前年龄应为 0 至 149 岁的整数。" :
                 target <= current || target > 150 ? "规划年龄须大于当前年龄，最多 150 岁。" : draft.Validate();
             preview = error == null ? draft : null;
@@ -212,11 +233,7 @@ namespace Shiri
             }
             int count = draft.Remaining(today);
             estimate.Text = count.ToString(CultureInfo.InvariantCulture);
-            DateTime nextYear = today.AddYears(1);
-            int fewer = count - draft.Remaining(nextYear);
-            hint.Text = nextYear < draft.End && fewer > 0 ?
-                "再等一年，约少见 " + fewer + " 面。" :
-                "按" + draft.Cadence + "，估算到 " + draft.End.ToString("yyyy.MM.dd", CultureInfo.InvariantCulture) + "。";
+            hint.Text = "按" + draft.Cadence + "，估算到 " + draft.End.ToString("yyyy.MM.dd", CultureInfo.InvariantCulture) + "。";
         }
     }
 }

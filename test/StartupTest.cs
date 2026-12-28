@@ -100,10 +100,7 @@ namespace Shiri
             var book=Store.Demo(DateTime.Today);
             var path=Path.Combine(dir,"session.json");
             book.Widget=true;
-            var layout=new WindowLayout();
-            var key=book.Items[0].Id;
-            layout.Entries[key]=new FloatStyle{Id=key,Open=true,Top=false};
-            layout.Save(path);
+            new LocalChoices{Plain=true,DarkText=true,Multi=true}.Save(path);
             var window=new MainWindow(book,path,false);
             app.MainWindow=window;
             window.ShowActivated=false;window.ShowInTaskbar=false;window.Opacity=0;
@@ -118,13 +115,13 @@ namespace Shiri
                 Check(window.StartInTray(true),"tray starts");
                 var widget=window.mini;
                 Check(widget!=null && widget.IsVisible && widget.Opacity==0,"widget restored");
-                Check(window.detached.Count==1 && window.detached.ContainsKey(key),"detached restored");
+                Check(window.choices.Plain && window.choices.DarkText && widget.Height>210,"restore transparent multi-card widget");
                 Check(clock.IsEnabled && !window.IsVisible,"timer running without main window");
                 window.Show();
                 window.UpdateLayout();
-                Check(window.IsVisible && widget==window.mini && window.detached.Count==1,"no duplicate widgets after opening");
+                Check(window.IsVisible && widget==window.mini && app.Windows.OfType<Mini>().Count()==1,"no duplicate widgets after opening");
             }finally{window.Quit();}
-            Check(!clock.IsEnabled && Field(window,"tray")==null && window.detached.Count==0,"shutdown");
+            Check(!clock.IsEnabled && Field(window,"tray")==null && window.mini==null,"shutdown");
             // Run a separate WPF message loop without ever displaying the main window.
             var early=new MainWindow(Store.Demo(DateTime.Today),Path.Combine(dir,"quiet.json"),false);
             app.MainWindow=early;

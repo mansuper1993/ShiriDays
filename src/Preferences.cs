@@ -5,11 +5,12 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Automation;
 namespace Shiri {
-    // This file deliberately lives outside the v1 date book, so older builds can open it.
+    // Widget appearance and contact selection are local to this installation.
     internal sealed class LocalChoices {
         public int Minutes=540;
         public int Opacity=100;
-        public bool Multi=false;
+        public bool Multi,Plain,DarkText;
+        public string MainVisit="";
         public string TimeText{get{return (Minutes/60).ToString("00")+":"+(Minutes%60).ToString("00");}}
         public static bool TryMinutes(string input,out int minutes){
             minutes=0;DateTime clock;
@@ -24,10 +25,13 @@ namespace Shiri {
                 if(!File.Exists(path)||new FileInfo(path).Length>256)return x;
                 string[] p=File.ReadAllLines(path);
                 int n;
-                if(p.Length==3){
+                if(p.Length==6){
                     if(TryMinutes(p[0],out n))x.Minutes=n;
                     if(int.TryParse(p[1],out n)&&n>=50&&n<=100)x.Opacity=n;
                     x.Multi=p[2]=="3";
+                    x.Plain=p[3]=="1";
+                    x.DarkText=p[4]=="1";
+                    if(MainWindow.VisitIndex(p[5])>=0)x.MainVisit=p[5];
                 }
             }catch(IOException){}catch(UnauthorizedAccessException){}
             return x;
@@ -36,7 +40,7 @@ namespace Shiri {
             string path=Prefs(file);string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
             try{
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
-                File.WriteAllLines(temp,new[]{TimeText,Opacity.ToString(),Multi?"3":"1"});
+                File.WriteAllLines(temp,new[]{TimeText,Opacity.ToString(),Multi?"3":"1",Plain?"1":"0",DarkText?"1":"0",MainVisit});
                 if(File.Exists(path))File.Replace(temp,path,null);else File.Move(temp,path);
             }finally{if(File.Exists(temp))File.Delete(temp);}
         }

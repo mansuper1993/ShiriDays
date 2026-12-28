@@ -175,12 +175,12 @@ namespace Shiri
 
             private static Grid DateRow(TextBox value, TextBlock label, TextBlock hint)
             {
-                var row = Ui.GridOf("*,10,38,60,38", "21,8,42");
+                var row = Ui.GridOf("*,10,38,38", "21,8,42");
                 row.Margin = Ui.M(0, 17);
                 Ui.Put(row, label);
                 hint.HorizontalAlignment = HorizontalAlignment.Right;
                 Ui.Put(row, hint);
-                Grid.SetColumnSpan(hint, 5);
+                Grid.SetColumnSpan(hint, 4);
                 Ui.Put(row, InputBorder(LunarPicker.Field(value), value), 0, 2);
                 Action<int> step = delegate(int days) {
                     DateTime date;
@@ -191,8 +191,7 @@ namespace Shiri
                 var prev = Ui.IconBtn("left", () => step(-1), "前一天", 36);
                 var next = Ui.IconBtn("right", () => step(1), "后一天", 36);
                 Ui.Put(row, prev, 2, 2);
-                Ui.Put(row, Ui.Btn("今天", () => value.Text = LunarPicker.Format(DateTime.Today), "Secondary"), 3, 2);
-                Ui.Put(row, next, 4, 2);
+                Ui.Put(row, next, 3, 2);
                 value.LostKeyboardFocus += delegate {
                     DateTime date;
                     if (Read(value, out date)) value.Text = LunarPicker.Format(date);

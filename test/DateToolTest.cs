@@ -46,7 +46,9 @@ namespace Shiri
             var button = grid.Children.OfType<Button>().Single();
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             field.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, new Action(delegate { }));
-            var cal = (Calendar)popup.Child;
+            var cal = Children(popup.Child).OfType<Calendar>().Single();
+            var labels = Children(popup.Child).OfType<Button>().Select(b => b.Content as string).ToList();
+            Assert(labels.Contains("今天") && labels.Contains("明天") && !labels.Contains("公历") && !labels.Contains("农历"), "calculator popup controls");
             Assert(popup.IsOpen && cal.SelectedDate == DateTime.Parse(field.Text), "opened " + field.Name);
             cal.SelectedDate = date;
             cal.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(cal),

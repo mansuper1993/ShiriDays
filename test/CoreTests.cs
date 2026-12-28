@@ -58,7 +58,13 @@ internal static class CoreTests
         CheckLunar("2099-12-31", "冬月二十", "二十");
         CheckLunar("2101-01-28", "腊月廿九", "廿九");
         CheckLunar("2101-01-29", "", "");
-        for (int repeat = 0; repeat <= 4; repeat++)
+        Test(Dates.LunarFull(D("2026-02-16"))=="2025年腊月廿九","lunar year changes at first month");
+        Test(Dates.LunarFull(D("2025-07-25"))=="2025年闰六月初一","leap month label");
+        Test(Dates.CalendarLabel(D("2026-12-07"))=="大雪" && Dates.CalendarLabel(D("2026-12-22"))=="冬至","reference solar terms");
+        Test(Dates.CalendarLabel(D("2026-12-25"))=="圣诞节" && Dates.CalendarLabel(D("2026-12-28"))=="二十","reference labels");
+        Test(Dates.CalendarLabel(D("2026-02-16"))=="除夕" && Dates.CalendarLabel(D("2026-02-17"))=="春节","new year labels");
+        Test(Dates.CalendarLabel(D("2025-10-06"))=="中秋节" && Dates.CalendarLabel(D("2025-07-25"))=="闰六月","festival and leap labels");
+        for (int repeat = 0; repeat <= 7; repeat++)
         {
             Check(repeat, "2030-12-31", "2026-12-31", "2030-12-31");
             Check(repeat, "2026-12-31", "2026-12-31", "2026-12-31");
@@ -82,6 +88,15 @@ internal static class CoreTests
         Check(4, "2023-03-22", "2024-02-10", "2024-03-10");
         Check(4, "2024-09-17", "2025-08-01", "2025-10-06");
         Check(4, "2025-10-06", "2026-06-01", "2026-09-25");
+        Check(5, "2025-06-25", "2025-06-26", "2025-07-25");
+        Check(5, "2025-06-25", "2025-07-26", "2025-08-23");
+        Check(5, "2025-07-24", "2025-07-25", "2025-08-22");
+        Check(5, "2025-07-24", "2025-08-23", "2025-09-21");
+        Check(5, "2025-12-20", "2026-01-01", "2026-01-19");
+        Check(5, "2025-12-20", "2026-02-01", "2026-02-17");
+        Check(6, "2025-07-25", "2025-07-26", "2025-08-01");
+        Check(7, "2025-07-25", "2025-07-26", "2025-07-25");
+        Check(5, "2025-06-25", "2099-12-31", "2100-01-10");
 
         // Across a century of leap months, the next occurrence is never in the past or
         // detached from the original named month, including small lunar months.
@@ -97,6 +112,19 @@ internal static class CoreTests
 
     private static void StorageTests(string dir)
     {
+        var schedules = new Book();
+        foreach(bool lunar in new[]{false,true})
+            for(int f = 0; f <= 3; f++) {
+                var day = new DayItem { Title = "跨年", Date = D("2026-02-16") };
+                day.SetSchedule(lunar, f);
+                schedules.Items.Add(day);
+            }
+        var saved = Store.Decode(Store.Encode(schedules));
+        for (int k=0; k<8; ++k) {
+            var day=saved.Items[k];
+            Test(day.IsLunar == (k>=4) && day.Frequency==k%4 && day.Date == D("2026-02-16"),"calendar round trip "+k);
+        }
+        Test(saved.Items[5].Repeat==4,"legacy lunar annual encoding");
         string path = Path.Combine(dir, "book.json");
         Book demo = Store.Load(path);
         Test(demo.Items.Count == 5 && !File.Exists(path), "initial load does not write");

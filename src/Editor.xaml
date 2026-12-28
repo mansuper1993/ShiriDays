@@ -10,70 +10,8 @@
   <Style x:Key="Sub" TargetType="TextBlock">
    <Setter Property="Foreground" Value="{DynamicResource Hint}"/><Setter Property="FontSize" Value="12"/>
   </Style>
-  <Style TargetType="TextBox">
-   <Setter Property="Background" Value="{DynamicResource Page}"/><Setter Property="BorderBrush" Value="{DynamicResource Hair}"/>
-   <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="CaretBrush" Value="{DynamicResource Ink}"/>
-   <Setter Property="SelectionBrush" Value="{DynamicResource Brand}"/><Setter Property="SelectionOpacity" Value="0.32"/>
-   <Setter Property="Padding" Value="11,0"/><Setter Property="Height" Value="40"/>
-   <Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="FontSize" Value="14"/>
-   <Setter Property="Template">
-    <Setter.Value><ControlTemplate TargetType="TextBox">
-     <Border x:Name="Frame" CornerRadius="9" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
-      <Grid>
-       <TextBlock x:Name="Empty" IsHitTestVisible="False" Visibility="Collapsed" Text="{TemplateBinding Tag}"
-        Foreground="{DynamicResource Hint}" Margin="{TemplateBinding Padding}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" TextTrimming="CharacterEllipsis"/>
-       <ScrollViewer x:Name="PART_ContentHost" Focusable="False"/>
-      </Grid>
-     </Border>
-     <ControlTemplate.Triggers>
-      <Trigger Property="Text" Value=""><Setter TargetName="Empty" Property="Visibility" Value="Visible"/></Trigger>
-      <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Brand}"/></Trigger>
-     </ControlTemplate.Triggers>
-    </ControlTemplate></Setter.Value>
-   </Setter>
-  </Style>
-  <Style TargetType="ComboBoxItem">
-   <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Cursor" Value="Hand"/>
-   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem">
-    <Border x:Name="Row" CornerRadius="6" Height="34" Padding="9,0" Background="Transparent">
-     <ContentPresenter VerticalAlignment="Center"/>
-    </Border>
-    <ControlTemplate.Triggers>
-     <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource Tint}"/><Setter Property="Foreground" Value="{DynamicResource Brand}"/></Trigger>
-     <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource Soft}"/></Trigger>
-    </ControlTemplate.Triggers>
-   </ControlTemplate></Setter.Value></Setter>
-  </Style>
-  <Style TargetType="ComboBox">
-   <Setter Property="Height" Value="40"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="FontSize" Value="14"/>
-   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox">
-    <Grid>
-     <Border x:Name="Box" Background="{DynamicResource Page}" BorderThickness="1" BorderBrush="{DynamicResource Hair}" CornerRadius="9">
-      <Grid>
-       <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" VerticalAlignment="Center" Margin="11,0,32,0"/>
-       <Path HorizontalAlignment="Right" VerticalAlignment="Center" Stroke="{DynamicResource Hint}" StrokeThickness="1.6"
-        StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M0,0 L4,4 8,0" Margin="0,0,14,0"/>
-      </Grid>
-     </Border>
-     <ToggleButton Focusable="False" ClickMode="Press" Cursor="Hand" IsChecked="{Binding IsDropDownOpen,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}">
-      <ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border Background="Transparent"/></ControlTemplate></ToggleButton.Template>
-     </ToggleButton>
-     <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Focusable="False" Placement="Bottom" VerticalOffset="3">
-      <Border MinWidth="{Binding ActualWidth,RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="{TemplateBinding MaxDropDownHeight}"
-       BorderBrush="{DynamicResource Hair}" BorderThickness="1" CornerRadius="9" Background="{DynamicResource Panel}" Padding="5">
-       <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True">
-        <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
-       </ScrollViewer>
-      </Border>
-     </Popup>
-    </Grid>
-    <ControlTemplate.Triggers>
-     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Hint}"/></Trigger>
-     <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Brand}"/></Trigger>
-     <Trigger Property="IsDropDownOpen" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Brand}"/></Trigger>
-    </ControlTemplate.Triggers>
-   </ControlTemplate></Setter.Value></Setter>
-  </Style>
+  <Style TargetType="TextBox" BasedOn="{StaticResource DayTextBox}"/>
+  <Style TargetType="ComboBox" BasedOn="{StaticResource DayCombo}"/>
   <Style x:Key="Picture" TargetType="RadioButton">
    <Setter Property="Foreground" Value="{DynamicResource Hint}"/><Setter Property="FontSize" Value="12"/>
    <Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="4,5"/>
@@ -168,39 +106,7 @@
      <ComboBox x:Name="CategoryBox" AutomationProperties.Name="分类"/>
     </StackPanel>
    </Grid>
-   <Grid Margin="0,17,0,0">
-    <TextBlock Style="{StaticResource Caption}" Text="日期（公历）"/>
-    <TextBlock x:Name="DatePreview" Style="{StaticResource Sub}" Margin="92,2,0,0" HorizontalAlignment="Right" TextWrapping="Wrap"/>
-   </Grid>
-   <Grid>
-    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="76"/><ColumnDefinition Width="76"/></Grid.ColumnDefinitions>
-    <Grid x:Name="DateArea">
-     <TextBox x:Name="DateBox" Padding="11,0,43,0" MaxLength="18" Tag="年-月-日" AutomationProperties.Name="公历日期"/>
-     <Button Style="{DynamicResource Plain}" Width="36" Height="34" Padding="0" HorizontalAlignment="Right" Margin="0,0,3,0"
-       x:Name="OpenCalendar" ToolTip="选择日期（F4）" AutomationProperties.Name="打开日历">
-      <Path Data="M3,3 H15 Q17,3 17,5 V15 Q17,17 15,17 H3 Q1,17 1,15 V5 Q1,3 3,3 Z M1,7 H17 M5,1 V5 M13,1 V5 M6,11 H7 M11,11 H12"
-        Stroke="{DynamicResource Brand}" StrokeThickness="1.55" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-     </Button>
-     <Popup x:Name="Picker" PlacementTarget="{Binding ElementName=DateArea}" StaysOpen="False" AllowsTransparency="True" Placement="Bottom" VerticalOffset="4">
-      <Calendar x:Name="Days" Style="{StaticResource LunarCalendar}"/>
-     </Popup>
-    </Grid>
-    <Button Grid.Column="1" x:Name="Today" Margin="8,0,0,0" Style="{DynamicResource Secondary}" Height="40" Content="今天"/>
-    <Button Grid.Column="2" x:Name="Tomorrow" Margin="8,0,0,0" Style="{DynamicResource Secondary}" Height="40" Content="明天"/>
-   </Grid>
-   <Grid Margin="0,17,0,0">
-    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions>
-    <StackPanel>
-     <TextBlock Style="{StaticResource Caption}" Text="重复"/>
-     <ComboBox x:Name="RepeatBox" AutomationProperties.Name="重复方式"/>
-     <TextBlock x:Name="RepeatHint" Style="{StaticResource Sub}" Margin="1,6,0,0" MinHeight="17" TextWrapping="Wrap"/>
-    </StackPanel>
-    <StackPanel Grid.Column="2">
-     <TextBlock Style="{StaticResource Caption}" Text="提醒"/>
-     <ComboBox x:Name="AlertBox" AutomationProperties.Name="提醒时间"/>
-     <TextBlock Style="{StaticResource Sub}" Text="提醒仅在拾日运行时生效" Margin="1,6,0,0" TextWrapping="Wrap"/>
-    </StackPanel>
-   </Grid>
+   <Border x:Name="DateField" Margin="0,14,0,0"/>
     </StackPanel>
     <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,15,0,0">
      <TextBlock Text="备注" Style="{StaticResource Caption}"/><TextBlock Style="{StaticResource Sub}" Text="选填" Margin="8,2,0,0"/>

@@ -24,6 +24,9 @@ namespace Shiri {
                 foreach(var b in Buttons(VisualTreeHelper.GetChild(view,i)))yield return b;
         }
         static void Press(Button b){b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,b));}
+        static T Field<T>(Window details,string name) where T:FrameworkElement{
+            return (T)Buttons(details).Single(b=>b.Name=="OpenCalendar").FindName(name);
+        }
         static void Expect(string title,string action,Window owner=null){prompts.Enqueue(Tuple.Create(title,action,owner));}
         static void Verify(){
             if(error!=null)throw error;
@@ -61,10 +64,9 @@ namespace Shiri {
             Window.ShowInTaskbarProperty.OverrideMetadata(typeof(Notice),new FrameworkPropertyMetadata(false,null,(o,v)=>false));
             EventManager.RegisterClassHandler(typeof(Notice),FrameworkElement.LoadedEvent,new RoutedEventHandler(Loaded));
             Ui.Theme(false);
-            Expect("旧版拾日","CancelAction");
-            Check(!Program.OlderVersion().Present(),"exit upgrade");Verify();
-            Expect("旧版拾日","AcceptAction");
-            Check(Program.OlderVersion().Present(),"retry upgrade");Verify();
+            var dataPath=Program.DataPath(folder);
+            Check(dataPath==Path.Combine(folder,"ShiriDays",Program.Version,"days.json"),"version-specific database");
+            Check(StartupSettings.LinkName==Program.AppName+".lnk","version-specific Windows shortcut");
             var bad=Path.Combine(folder,"damaged.json");
             File.WriteAllText(bad,"damaged");
             Expect("无法打开日子库","AcceptAction");
@@ -93,7 +95,43 @@ namespace Shiri {
             var host=new MainWindow(restored,file,true);app.MainWindow=host;
             Hidden(host);
             try{
+                var spring=restored.Items.Single(d=>d.Repeat==4);
+                var calendar=host.MakeDetails(spring);Hidden(calendar);
+                var basis=Field<ComboBox>(calendar,"CalendarBox");
+                var frequency=Field<ComboBox>(calendar,"RepeatBox");
+                var alert=Field<ComboBox>(calendar,"AlertBox");
+                Check(basis.SelectedIndex==1 && frequency.SelectedIndex==1,"load annual lunar schedule");
+                Check(!Buttons(calendar).Any(b=>b.Name=="SolarMode"||b.Name=="LunarMode"),"no mode switch");
+                basis.SelectedIndex=0;
+                frequency.SelectedIndex=2;
+                alert.SelectedIndex=2;
+                Check(Field<TextBox>(calendar,"DateBox").Text==LunarPicker.Format(spring.Date) &&
+                    Field<TextBlock>(calendar,"DatePreview").Text.Contains(Dates.LunarFull(spring.Date)),"two calendars keep the same date");
+                Check(spring.Repeat==4 && Store.Read(file).Items.Single(d=>d.Id==spring.Id).Repeat==4,"schedule changes are a preview");
+                Press(Buttons(calendar).Single(b=>(b.Content as string)=="取消"));
+                Check(!Buttons(calendar).Single(b=>b.Name=="SaveCalendar").IsVisible &&
+                    basis.SelectedIndex==1 && frequency.SelectedIndex==1 && alert.SelectedIndex==0,"cancel calendar preview");
+                basis.SelectedIndex=0;
+                frequency.SelectedIndex=2;
+                alert.SelectedIndex=3;
+                Press(Buttons(calendar).Single(b=>b.Name=="SaveCalendar"));
+                var solar=Store.Read(file).Items.Single(d=>d.Id==spring.Id);
+                Check(!calendar.IsVisible && !solar.IsLunar && solar.Frequency==2 && solar.Date==spring.Date && solar.Alert==3,"save schedule in details");
+                var again=host.MakeDetails(restored.Items.Single(d=>d.Id==spring.Id));Hidden(again);
+                Check(Field<ComboBox>(again,"CalendarBox").SelectedIndex==0 &&
+                    Field<ComboBox>(again,"RepeatBox").SelectedIndex==2,"load saved monthly schedule");
+                Field<ComboBox>(again,"CalendarBox").SelectedIndex=1;
+                Field<ComboBox>(again,"RepeatBox").SelectedIndex=1;
+                Field<ComboBox>(again,"AlertBox").SelectedIndex=0;
+                Press(Buttons(again).Single(b=>b.Name=="SaveCalendar"));
+                Check(Store.Read(file).Items.Single(d=>d.Id==spring.Id).Repeat==4,"restore annual lunar schedule");
                 var item=restored.Items.First();
+                var focus=host.MakeDetails(item);Hidden(focus);
+                var action=Buttons(focus).Single(b=>b.Name=="FocusDay");
+                Check(action.IsVisible && !Buttons(focus).Any(b=>(b.Content as string)=="独立悬浮"),"single desktop widget action");
+                Press(action);
+                Check(!focus.IsVisible&&host.mini!=null&&host.mini.Title.Contains(item.Title),"show day from details");
+                host.mini.Close();
                 var detail=host.MakeDetails(item);Hidden(detail);
                 try{
                     var del=Buttons(detail).Single(b=>(b.Content as string)=="删除");

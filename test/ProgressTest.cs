@@ -81,7 +81,9 @@ namespace Shiri
             Named<TextBox>("LifeBirth").Text = "2026-12-27";
             Check(!Text("农历") && Named<Button>("LifeBirthCalendar") != null, "birth picker without future preview");
             var picker = Named<System.Windows.Controls.Primitives.Popup>("LifeBirthPicker");
-            Check(((Calendar)picker.Child).DisplayDateEnd == owner.today, "birth date limit");
+            Check(Children(picker.Child).OfType<Calendar>().Single().DisplayDateEnd == owner.today, "birth date limit");
+            Check(Children(picker.Child).OfType<Button>().Single(b => b.Name == "Tomorrow").Visibility == Visibility.Collapsed,
+                "hide tomorrow on birthday picker");
             Press("保存并查看");
             Check(!File.Exists(life) && Text("不能晚于今天"), "future date");
             Named<TextBox>("LifeBirth").Text = "2025-02-29";

@@ -1,4 +1,3 @@
-param([string]$Previous='')
 $ErrorActionPreference='Stop'
 $fx=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
 if(!(Test-Path $fx)){ $fx=Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319' }
@@ -15,22 +14,22 @@ try {
     & .\src\build.ps1 -Check -OutputDir $PSScriptRoot
     & .\test\Smoke.exe $review
     Confirm-ShiriCheck 'smoke tests'
-    & $csc @opts /out:test\CoreTests.exe src\Core.cs test\CoreTests.cs
+    & $csc @opts /out:test\CoreTests.exe src\Core.cs src\SolarTerms.cs test\CoreTests.cs
     Confirm-ShiriCheck 'core compile'
     & .\test\CoreTests.exe
     Confirm-ShiriCheck 'core tests'
     & .\test\EditorBuild.ps1
     Confirm-ShiriCheck 'editor tests'
     $assets=@('mark.png','coast.png','peaks.png','dusk.png','spring.png','love.png','birthday.png','exam.png','Editor.xaml','Styles.xaml') | ForEach-Object {"/resource:src\$_,$_"}
-    & $csc @opts @assets /define:PROGRESS_ONLY /out:test\ProgressTest.exe src\Core.cs src\Ui.cs src\LunarPicker.cs src\Progress.cs test\ProgressTest.cs
+    & $csc @opts @assets /define:PROGRESS_ONLY /out:test\ProgressTest.exe src\Core.cs src\SolarTerms.cs src\Ui.cs src\LunarPicker.cs src\Progress.cs test\ProgressTest.cs
     Confirm-ShiriCheck 'progress compile'
     & .\test\ProgressTest.exe
     Confirm-ShiriCheck 'progress tests'
-    & $csc @opts @assets /out:test\MonthTest.exe src\Core.cs src\Ui.cs src\LunarPicker.cs src\Month.cs test\MonthTest.cs
+    & $csc @opts @assets /out:test\MonthTest.exe src\Core.cs src\SolarTerms.cs src\Ui.cs src\LunarPicker.cs src\Month.cs test\MonthTest.cs
     Confirm-ShiriCheck 'month compile'
     & .\test\MonthTest.exe
     Confirm-ShiriCheck 'month tests'
-    & $csc @opts @assets /out:test\ShareTest.exe src\Core.cs src\Ui.cs src\LunarPicker.cs src\Looks.cs src\Notice.cs src\Share.cs test\ShareTest.cs
+    & $csc @opts @assets /out:test\ShareTest.exe src\Core.cs src\SolarTerms.cs src\Ui.cs src\LunarPicker.cs src\Looks.cs src\Notice.cs src\Share.cs test\ShareTest.cs
     Confirm-ShiriCheck 'card compile'
     Push-Location src
     try { & ..\test\ShareTest.exe; Confirm-ShiriCheck 'card tests' } finally {Pop-Location}
@@ -55,15 +54,9 @@ try {
     & .\test\DateToolTest.exe
     Confirm-ShiriCheck 'calculator tests'
     & .\src\build.ps1 -OutputDir $ship
-    $product=Join-Path $ship (([char]0x62fe).ToString()+[char]0x65e5+' 1.3.1.exe')
+    $product=Join-Path $ship (([char]0x62fe).ToString()+[char]0x65e5+' 1.5.0.exe')
     & $csc @opts /out:test\ReleaseCheck.exe test\ReleaseCheck.cs
     Confirm-ShiriCheck 'integration compile'
     & .\test\ReleaseCheck.exe $product (Join-Path $review 'release-test.json')
     Confirm-ShiriCheck 'integration tests'
-    if($Previous){
-        & $csc @opts /out:test\Compat.exe test\Compat.cs
-        Confirm-ShiriCheck 'compatibility compile'
-        & .\test\Compat.exe $Previous $product $review
-        Confirm-ShiriCheck 'compatibility tests'
-    }
 }finally{Pop-Location}

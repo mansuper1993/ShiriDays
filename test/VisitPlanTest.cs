@@ -34,6 +34,11 @@ namespace Shiri
                   p.CurrentAge(new DateTime(2025, 2, 28)) == 66 && p.CurrentAge(new DateTime(2028, 2, 28)) == 68 &&
                   p.CurrentAge(new DateTime(2028, 2, 29)) == 69, "age anniversaries");
             Check(p.End == new DateTime(2044, 2, 29) && p.CurrentAge(p.End.AddYears(4)) == 89, "age after end");
+            var origin = new DateTime(1959, 2, 28);
+            Check(p.TotalDays == (p.End - origin).Days && p.ElapsedDays(p.Start) == (p.Start - origin).Days,
+                  "time progress starts at estimated birth date");
+            Check(p.ElapsedDays(DateTime.MinValue) == 0 && p.ElapsedDays(p.End.AddDays(-1)) == p.TotalDays - 1 &&
+                  p.ElapsedDays(DateTime.MaxValue) == p.TotalDays, "progress limited to planning span");
             Check(p.Remaining(p.End.AddSeconds(-1)) == 1 && p.Remaining(p.End) == 0 &&
                   p.Remaining(DateTime.MaxValue) == 0, "exclusive end");
             p.Start = new DateTime(2024, 1, 1);
@@ -73,11 +78,13 @@ namespace Shiri
         static void Validation()
         {
             Check(String.Join(",", VisitPlan.Names) == "妈妈,爸爸,奶奶,爷爷,外婆,外公", "stable family slots");
+            Check(VisitStore.NewPerson(new VisitPlan[6], "外公") == 5, "use grandfather's original slot");
             Check(String.Join(",", VisitPlan.Units) == "每年,每月,每周,每天", "stable frequency units");
             foreach (var edit in new Action<VisitPlan>[] {
                 p => p.Person = -1, p => p.Person = 6, p => p.Age = -1, p => p.Age = 150, p => p.Until = p.Age,
                 p => p.Until = 151, p => p.Period = -1, p => p.Period = 4, p => p.Times = 0, p => p.Times = 366,
-                p => p.Start = DateTime.MinValue, p => p.Start = DateTime.MaxValue })
+                p => p.Start = DateTime.MinValue, p => p.Start = DateTime.MaxValue,
+                p => p.Name = "  ", p => p.Name = "小\n满", p => p.Name = new string('家', VisitPlan.NameLimit + 1) })
             {
                 VisitPlan p = Sample();
                 edit(p);
@@ -85,6 +92,42 @@ namespace Shiri
             }
             Check(Sample(1, 31).Validate() != null && Sample(2, 8).Validate() != null && Sample(3, 2).Validate() != null,
                   "frequency limits");
+        }
+
+        static void People(string data)
+        {
+            string file = data + ".visits";
+            string saved = "ShiriVisits 2 6\r\n0|2024-02-29|65|85|0|4|妈妈\r\n-\r\n-\r\n-\r\n-\r\n5|2024-02-29|80|86|0|3|外公\r\n";
+            File.WriteAllText(file, saved);
+            var plans = VisitStore.Load(data);
+            Check(plans[0].Name == "妈妈" && plans[5].Name == "外公" && plans[5].Times == 3, "preset names");
+            Check(File.ReadAllText(file) == saved, "opening plans is read only");
+            Check(VisitStore.NewPerson(plans, "外婆") == 4 && VisitStore.NewPerson(plans, "小满") == 6, "allocate preset and custom");
+            Array.Resize(ref plans, 12);
+            for (int i=6;i<plans.Length;i++)
+            {
+                var p = plans[i] = Sample();
+                p.Person = i;
+                p.Name = "朋友_" + i + " | 你好";
+            }
+            VisitStore.Save(data, plans);
+            plans = VisitStore.Load(data);
+            Check(plans[5].Name == "外公" && plans[11].Name == "朋友_11 | 你好", "custom names with separators");
+            plans[0].Name = "阿妈";
+            plans[6] = null;
+            VisitStore.Save(data, plans);
+            plans = VisitStore.Load(data);
+            Check(plans[0].Name == "阿妈" && plans[6] == null && plans[11].Person == 11, "stable slots after rename and delete");
+            Check(VisitStore.NewPerson(plans, "妈妈") == 6, "renaming a preset frees its display name");
+            plans[11].Name = plans[0].Name;
+            Reject<ArgumentException>(() => VisitStore.Save(data, plans), "duplicate names");
+            string valid = File.ReadAllText(file);
+            foreach (var text in new[]{valid.Replace("朋友_11 | 你好","阿妈"), valid.Replace("朋友_11 | 你好",""),
+                valid.Replace("ShiriVisits 2 12","ShiriVisits 2 2147483647"), valid.Replace("ShiriVisits 2 12","ShiriVisits 2 11")})
+            {
+                File.WriteAllText(file, text);
+                Reject<InvalidDataException>(() => VisitStore.Load(data), "damaged people list");
+            }
         }
 
         static void Files(string root)
@@ -125,6 +168,7 @@ namespace Shiri
             }
             Check(File.ReadAllText(data) == "original" && Directory.GetFiles(Path.GetDirectoryName(data)).Length == 2,
                 "date book intact and no temporary files");
+            People(data);
         }
         public static int Main()
         {

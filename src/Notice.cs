@@ -191,7 +191,7 @@ namespace Shiri
             return block;
         }
 
-        // Dim only the owning surface. Detached desktop widgets stay untouched.
+        // Dim only the owning surface.
         sealed class Shade : Adorner
         {
             internal Shade(UIElement adorned) : base(adorned) { IsHitTestVisible = false; }
@@ -214,10 +214,10 @@ namespace Shiri
 
         internal static Notice Deletion(Window owner, DayItem item)
         {
-            string body = item.Repeat > 0 ? "将删除整条重复记录。此操作无法撤销。" :
+            string body = item.Frequency > 0 ? "将删除整条重复记录。此操作无法撤销。" :
                           item.Alert >= 0 ? "相关提醒也会被删除。此操作无法撤销。" : "删除后无法撤销。";
             var view = Create(owner, NoticeKind.Delete, "删除这个日子？", body, "删除日子", "取消");
-            view.copyText = view.Title + "\n" + item.Title + "   " + Ui.Stamp(item.Date) + "\n" + body;
+            view.copyText = view.Title + "\n" + item.Title + "   " + Ui.Stamp(item,item.Date) + "\n" + body;
             var row = Ui.GridOf("a,*", "a");
             var image = Ui.Block("Soft", 9);
             image.Width = 66; image.Height = 46;
@@ -228,8 +228,8 @@ namespace Shiri
             Ui.Put(row, image);
             var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(13, 0, 0, 0) };
             stack.Children.Add(Paragraph(item.Title, 15, "Ink", 22, true));
-            var meta = Paragraph(item.Date.ToString("yyyy.MM.dd") + "    ·    " + item.Category +
-                                 (item.Repeat == 0 ? "" : "    ·    " + Dates.RepeatName(item.Repeat)), 12, "Hint", 18);
+            var meta = Paragraph((item.IsLunar ? "农历"+Dates.LunarFull(item.Date) : item.Date.ToString("yyyy.MM.dd")) + "    ·    " + item.Category +
+                                 (item.Frequency == 0 ? "" : "    ·    " + Dates.RepeatName(item.Frequency)), 12, "Hint", 18);
             meta.Margin = new Thickness(0, 3, 0, 0);
             stack.Children.Add(meta);
             Ui.Put(row, stack, 1);

@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Markup;
@@ -78,6 +79,27 @@ public static class Ui {
     public static Border Block(string bg,double round,UIElement child=null){
         return new Border{Background=B(bg),CornerRadius=new CornerRadius(round),Child=child};
     }
+    internal static string Percent(int passed, int total)
+    {
+        // Do not round a long plan up to 100% while some days are still left.
+        double percent = passed >= total ? 100 : Math.Min(99.9, 100.0 * passed / total);
+        return percent.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "%";
+    }
+
+    internal static FrameworkElement Meter(int passed, int total, int height, string track)
+    {
+        var line = Ui.GridOf("*,*", "*");
+        passed = Math.Min(total, Math.Max(0, passed));
+        line.ColumnDefinitions[0].Width = new GridLength(passed, GridUnitType.Star);
+        line.ColumnDefinitions[1].Width = new GridLength(total - passed, GridUnitType.Star);
+        var fill = Ui.Block("Brand", height * .5);
+        Ui.Put(line, fill);
+        var bg = Ui.Block(track, height * .5, line);
+        bg.Height = height;
+        AutomationProperties.SetName(bg, Percent(passed, total));
+        return bg;
+    }
+
     public static Button Btn(object content, Action action,string style="Plain",string tip=null){
         var b=new Button{Content=content,Style=(Style)Application.Current.FindResource(style)};
         if(tip!=null){b.ToolTip=tip;AutomationProperties.SetName(b,tip);}
@@ -86,6 +108,32 @@ public static class Ui {
     public static Button IconBtn(string glyph,Action click,string tip,double size=32,string color="Hint"){
         var b=Btn(Icon(glyph,16,color),click,"Plain",tip);b.Width=b.Height=size;b.Padding=new Thickness(0);return b;
     }
+    internal static Button MenuButton(string name,string label,UIElement content=null,bool alignRight=false){
+        if(content==null){
+            var title=T(label,14);title.Margin=M(0,0,9);
+            var field=GridOf("*,a","*");
+            Put(field,title);Put(field,Icon("down",13,"Hint"),1);
+            content=field;
+        }
+        var menu=new ContextMenu{
+            Style=(Style)Application.Current.FindResource("ChoiceMenu"),
+            Placement=PlacementMode.Custom
+        };
+        menu.Resources.Add(typeof(ScrollBar),Application.Current.FindResource("Track"));
+        menu.CustomPopupPlacementCallback=delegate(Size popup,Size target,Point offset){
+            double x=alignRight?target.Width-popup.Width:0;
+            return new[]{
+                new CustomPopupPlacement(new Point(x,target.Height+4),PopupPrimaryAxis.Horizontal),
+                new CustomPopupPlacement(new Point(x,-popup.Height-4),PopupPrimaryAxis.Horizontal)
+            };
+        };
+        var button=Btn(content,()=>menu.IsOpen=true,"Secondary",label);
+        button.Name=name;
+        button.FocusVisualStyle=(Style)Application.Current.FindResource("ChoiceFocus");
+        button.ContextMenu=menu;
+        menu.PlacementTarget=button;
+        return button;
+    }
     public static ScrollViewer Scroller(UIElement content){
         var scroll=new ScrollViewer{VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Content=content,
             PanningMode=PanningMode.VerticalOnly,Focusable=false};
@@ -93,6 +141,10 @@ public static class Ui {
     }
     public static string Stamp(DateTime d){
         return d.ToString("yyyy.MM.dd",System.Globalization.CultureInfo.InvariantCulture)+"  ·  周"+"日一二三四五六"[(int)d.DayOfWeek];
+    }
+    internal static string Stamp(DayItem item,DateTime date){
+        return item.IsLunar && Dates.HasLunar(date)
+            ? "农历"+Dates.LunarFull(date)+"  ·  周"+"日一二三四五六"[(int)date.DayOfWeek] : Stamp(date);
     }
     public static string When(int days){return days>0?"还有":days<0?"已过":"就是今天";}
     public static string Summary(int days){return days==0?"就是今天":When(days)+" "+Math.Abs(days)+" 天";}

@@ -13,7 +13,7 @@ namespace Shiri
     internal sealed class StartupSettings
     {
         internal const string Argument = "--startup";
-        internal const string LinkName = "拾日.lnk";
+        internal const string LinkName = Program.AppName + ".lnk";
         const string Description = "拾日 · 登录 Windows 时启动";
         readonly string preference, executable, directory;
         internal bool Enabled { get; private set; }

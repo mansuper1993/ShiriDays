@@ -68,6 +68,80 @@ namespace Shiri
             Check((w.hero.Visibility == Visibility.Visible) == (count > 0), "banner visibility");
         }
 
+        private static Button FindButton(DependencyObject parent,string name)
+        {
+            var button=parent as Button;
+            if(button!=null&&button.Name==name)return button;
+            for(int i=0;i<VisualTreeHelper.GetChildrenCount(parent);i++){
+                var child=FindButton(VisualTreeHelper.GetChild(parent,i),name);
+                if(child!=null)return child;
+            }
+            return null;
+        }
+
+        private static void CheckMenu(Button button,int selected,RenderTargetBitmap picture,double x)
+        {
+            var menu=button.ContextMenu;
+            menu.Opacity=0;
+            try {
+                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                button.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(delegate{}));
+                menu.UpdateLayout();
+                Check(menu.IsOpen && menu.Style==Application.Current.FindResource("ChoiceMenu"),"shared popup style");
+                var option=(MenuItem)menu.Items[selected];
+                var check=(FrameworkElement)option.Template.FindName("Check",option);
+                var label=(TextBlock)option.Template.FindName("Label",option);
+                Check(option.IsChecked && check.Visibility==Visibility.Visible && label.FontWeight==FontWeights.Normal,
+                    "selected option uses check and regular type");
+                Check(menu.Items.OfType<MenuItem>().Count(m=>m.IsChecked)==1,"one checked choice");
+                var frame=(FrameworkElement)VisualTreeHelper.GetChild(menu,0);
+                var sample=new DrawingVisual();
+                using(var dc=sample.RenderOpen()){
+                    dc.DrawRectangle(Ui.B("Page"),null,new Rect(x,0,204,214));
+                    double left=x+(204-frame.ActualWidth)/2;
+                    dc.DrawRectangle(new VisualBrush(button),null,new Rect(left+frame.ActualWidth-button.ActualWidth,
+                        58-button.ActualHeight,button.ActualWidth,button.ActualHeight));
+                    dc.DrawRectangle(new VisualBrush(frame),null,new Rect(left,62,frame.ActualWidth,frame.ActualHeight));
+                }
+                picture.Render(sample);
+            } finally {menu.IsOpen=false;}
+        }
+
+        private static void CheckMenus()
+        {
+            var image=new RenderTargetBitmap(612,321,144,144,PixelFormats.Pbgra32);
+            var data=Path.Combine(output,"menu-test.json");
+            var people=new VisitPlan[6];
+            for(int i=0;i<3;i++)people[i]=new VisitPlan{Person=i,Age=55+6*i,Until=85,Start=DateTime.Today,Times=4};
+            VisitStore.Save(data,people);
+            foreach(bool dark in new[]{false,true}){
+                var book=Store.Demo(DateTime.Today);book.Dark=dark;
+                var host=new MainWindow(book,data,true);
+                try{
+                    Offscreen(host);host.UpdateLayout();
+                    var sort=FindButton(host,"sortPick");
+                    double x=dark?204:0;
+                    foreach(int index in new[]{1,2,0}){
+                        var item=(MenuItem)sort.ContextMenu.Items[index];
+                        item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                        host.UpdateLayout();
+                        Check(Store.Read(data).Sort==index && host.sortName.Text==host.sortNames[index],"sort selection persisted");
+                        Check(host.list.Children.OfType<Grid>().Select(g=>g.Tag).SequenceEqual(host.Ordered(book.Items)),"visible sort order");
+                        CheckMenu(sort,index,image,x);
+                    }
+                    host.ToggleVisits();host.UpdateLayout();
+                    Check(FindButton(host,"VisitPeople")==null,"no person selector");
+                    foreach(var plan in people.Where(p=>p!=null)){
+                        var row=FindButton(host,"VisitPerson"+plan.Person);
+                        Check(row!=null && row.IsVisible && row.ContextMenu==null,"direct visit summary for "+plan.Name);
+                    }
+                }finally{host.Close();}
+            }
+            var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(image));
+            using(var stream=File.Create(Path.Combine(output,"menus.png")))png.Save(stream);
+            Ui.Theme(false);
+        }
+
         private static void DialogScreens(MainWindow window)
         {
             var item = new DayItem {Title="我们在一起", Date=new DateTime(2025,7,24), Category="纪念日", StyleId="love", Alert=1};
@@ -86,7 +160,6 @@ namespace Shiri
                         Notice.Deletion(parent,item),
                         Notice.Create(parent,NoticeKind.Import,"导入 3 个日子？","只添加备份中的新日子，已有日子和偏好设置保持不变。","导入","取消","拾日备份-20261226.shiri"),
                         Notice.Create(parent,NoticeKind.Success,"纪念卡已保存","已生成 PNG 图片，备注和提醒不会出现在图片中。","完成",null,@"D:\我的纪念卡\纪念卡-20250724.png"),
-                        Program.OlderVersion(),
                         Program.Recovery(@"D:\拾日\days.json"),
                         Notice.Create(parent,NoticeKind.Warning,"未能保存日子","已保留之前的内容，请检查后重试。","知道了",null,"磁盘空间不足。")
                     };
@@ -174,12 +247,16 @@ namespace Shiri
             Check(!w.Change(delegate{w.book.Items[3]=invalid;}),"reject invalid update");
             reload=Store.Read(w.dataFile);CoverStore.Load(w.dataFile,reload);
             Check(reload.Items[3].Photo.SequenceEqual(photo.Photo),"rollback photo after failed JSON write");
-            w.ToggleFloating(love);w.ToggleFloating(birth);w.ToggleFloating(photo);
+            w.SelectWidgetCard(love.Id);
             try {
-                Check(w.detached.Count==3,"open three independent windows");
-                var card=w.detached[love.Id];
-                Capture(card,"floating");Capture(w.detached[birth.Id],"floating-birthday");Capture(w.detached[photo.Id],"floating-photo");
-                w.ToggleFloating(exam);Capture(w.detached[exam.Id],"floating-exam");w.ToggleFloating(exam);
+                var card=w.mini;
+                Capture(card,"floating");
+                w.SelectWidgetCard(birth.Id);Capture(w.mini,"floating-birthday");
+                w.SelectWidgetCard(photo.Id);Capture(w.mini,"floating-photo");
+                w.SelectWidgetCard(exam.Id);Capture(w.mini,"floating-exam");
+                Check(card==w.mini && card.Title.Contains(exam.Title) && Application.Current.Windows.OfType<Mini>().Count()==1,
+                    "reuse one desktop widget for every day");
+                w.SelectWidgetCard(love.Id);
                 var strip=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(6)};
                 foreach(var item in new[]{love,birth,exam}){
                     var tile=Looks.Surface(item,day,true,false);
@@ -189,27 +266,30 @@ namespace Shiri
                 try { Offscreen(preview);Capture(preview,"theme-cards"); }finally {preview.Close();}
                 card.TogglePlain();card.ToggleInk();Capture(card,"floating-plain");
                 Check(card.AllowsTransparency&&card.WindowStyle==WindowStyle.None&&card.Background==Brushes.Transparent,"transparent borderless");
-                Check(card.style.Plain&&card.style.DarkText&&!w.detached[birth.Id].style.Plain&&!w.layoutState.Main.Plain,"independent appearance");
-                w.FindWindows();
-                Check(card.Left!=w.detached[birth.Id].Left||card.Top!=w.detached[birth.Id].Top,"arrange without overlap");
-                w.exiting=true;w.CloseDetached();w.exiting=false;
-                Check(w.detached.Count==0,"all closed on exit");
-                w.layoutState=WindowLayout.Read(w.dataFile,w.book);
-                w.RestoreDetached();w.RestoreDetached();
-                Check(w.detached.Count==3&&w.detached[love.Id].style.Plain&&w.detached[love.Id].style.DarkText,"restore windows and appearance once");
+                Check(w.choices.Plain&&w.choices.DarkText,"shared appearance");
+                w.ResetMini();
+                Check(card==w.mini && w.book.WidgetX==(int)Math.Round(card.Left) && w.book.WidgetY==(int)Math.Round(card.Top),"recover the same window");
+                w.exiting=true;card.Close();w.exiting=false;
+                Check(w.mini==null && Store.Read(w.dataFile).Widget,"remember visibility on exit");
+                w.choices=LocalChoices.Read(w.dataFile);
+                w.OpenWidget();w.OpenWidget();
+                Check(Application.Current.Windows.OfType<Mini>().Count()==1 && w.choices.Plain && w.choices.DarkText,"restore one widget and appearance");
+                w.SelectWidgetCard(birth.Id);
                 var edited=w.book.Items[1].Copy();edited.Title="生日聚餐";w.Commit(w.book.Items[1],edited);
-                Check(w.detached[birth.Id].Title.Contains(edited.Title),"live update");
+                Check(w.mini.Title.Contains(edited.Title),"live update");
+                w.SelectWidgetCard(photo.Id);
                 w.Change(delegate{w.book.Items.RemoveAll(d=>d.Id==photo.Id);});
-                Check(!w.detached.ContainsKey(photo.Id)&&!w.layoutState.Entries.ContainsKey(photo.Id),"unfloat when deleted");
+                Check(w.mini!=null&&!w.mini.Title.Contains(photo.Title),"fall back after deleting the selected day");
                 Check(!File.Exists(Path.Combine(w.dataFile+".covers",photo.Id+".cover")),"remove deleted photo");
-                w.ToggleFloating(love);
-                Check(!WindowLayout.Read(w.dataFile,w.book).Entries[love.Id].Open,"close one window");
+                w.ToggleWidget();
+                Check(w.mini==null && !Store.Read(w.dataFile).Widget,"remember manual close");
             }
-            finally { w.exiting=false;w.CloseDetached(); }
+            finally { w.exiting=false;if(w.mini!=null)w.mini.Close(); }
         }
 
         private static void Run()
         {
+            CheckMenus();
             var w = new MainWindow(Store.Demo(DateTime.Today), Path.Combine(output, "test-data.json"), true);
             w.choices=new LocalChoices();
             try
@@ -244,8 +324,13 @@ namespace Shiri
                 w.search.Clear();
                 Rows(w, 5);
 
-                var editor = new Editor(new DayItem());
-                try { Offscreen(editor); Capture(editor, "editor"); }
+                var editor = new Editor(DayItem.NewDay(DateTime.Today,"生活"));
+                try {
+                    Offscreen(editor); Capture(editor, "editor");
+                    var form = (FrameworkElement)editor.Content;
+                    Check((string)((ComboBox)form.FindName("CalendarBox")).SelectedItem=="阳历" &&
+                        (string)((ComboBox)form.FindName("RepeatBox")).SelectedItem=="不重复","new life event defaults to one-time solar");
+                }
                 finally { editor.Close(); }
 
                 var mini = new Mini(w);
@@ -304,6 +389,13 @@ namespace Shiri
                 Check(MainWindow.Due(snap,morning).Count==0,"no repeated reminder");
                 duplicate.LastAlert="";duplicate.Repeat=3;duplicate.Alert=7;duplicate.Date=morning.Date.AddDays(-7);
                 Check(MainWindow.Due(snap,morning).Count==1,"weekly reminder exact interval");
+                var lunar=new DayItem{Title="每月初一",Date=new DateTime(2025,6,25),Alert=1};
+                lunar.SetSchedule(true,2);
+                var reminders=new Book();reminders.Items.Add(lunar);
+                Check(MainWindow.Due(reminders,new DateTime(2025,7,24,9,0,0)).Count==1,"leap month reminder");
+                Check(MainWindow.Due(reminders,new DateTime(2025,8,22,9,0,0)).Count==1,"month after leap reminder");
+                lunar.SetSchedule(true,0);
+                Check(MainWindow.Due(reminders,new DateTime(2025,7,24,9,0,0)).Count==0,"one-time lunar reminder");
                 var changed=fresh.Copy();changed.Title="去山里徒步";changed.Date=DateTime.Today.AddDays(-1);
                 changed.Alert=-1;changed.Cover="peaks";w.Commit(fresh,changed);
                 Check(Store.Read(w.dataFile).Items.Last().Title==changed.Title,"updated date persisted");
