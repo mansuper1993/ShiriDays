@@ -270,6 +270,6 @@ public final class MainActivity extends Screen {
         item(data,"只导出日子","JSON",()->docs.export(false));
         gap(body,10);
         body.addView(text("导入按记录 ID 合并，已有日子保持不变。备份未加密，含备注，.shiri 还含完整照片副本。见面计划和本机设置单独保存。",13,muted,false));
-        gap(body,18); TextView footer=text("拾日   1.5.0   ·   Android",13,muted,false);footer.setGravity(Gravity.CENTER);body.addView(footer);
+        gap(body,18); TextView footer=text("拾日   1.5.1   ·   Android",13,muted,false);footer.setGravity(Gravity.CENTER);body.addView(footer);
     }
 }

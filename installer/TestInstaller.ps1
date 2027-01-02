@@ -2,7 +2,7 @@
 # a temporary INI and puts all shortcuts beside it. The app itself never runs.
 [CmdletBinding()]
 param(
-    [string] $AppExe = (Join-Path $PSScriptRoot '..\bin\拾日 1.5.0.exe'),
+    [string] $AppExe = (Join-Path $PSScriptRoot '..\bin\拾日 1.5.1.exe'),
     [string] $MakeNSIS = 'makensis.exe'
 )
 $ErrorActionPreference = 'Stop'
@@ -48,20 +48,20 @@ try {
 
     Set-Content -LiteralPath "$root\menu\拾日.lnk" -Value "existing"
     Invoke-Installer $setup '/S'
-    Assert-Installer ((Test-Path "$first\ShiriDays.exe") -and !(Test-Path "$root\startup\拾日 1.5.0.lnk")) 'Fresh installation failed'
+    Assert-Installer ((Test-Path "$first\ShiriDays.exe") -and !(Test-Path "$root\startup\拾日 1.5.1.lnk")) 'Fresh installation failed'
     $shell = New-Object -ComObject WScript.Shell
-    $startup = $shell.CreateShortcut("$root\startup\拾日 1.5.0.lnk")
+    $startup = $shell.CreateShortcut("$root\startup\拾日 1.5.1.lnk")
     $startup.Description = '拾日 · 登录 Windows 时启动'
     $startup.Arguments = '--startup'
     $startup.TargetPath = "$first\ShiriDays.exe"
     $startup.WorkingDirectory = $first
     $startup.Save()
-    Copy-Item -LiteralPath "$root\menu\拾日 1.5.0.lnk" -Destination "$root\desktop\拾日 1.5.0.lnk"
+    Copy-Item -LiteralPath "$root\menu\拾日 1.5.1.lnk" -Destination "$root\desktop\拾日 1.5.1.lnk"
     Set-Content -LiteralPath "$first\keep.txt" -Value 'untouched'
     Invoke-Installer $setup "/S /D=$custom"
     Assert-Installer ((Test-Path "$first\keep.txt") -and !(Test-Path "$first\*.exe")) 'Old folder cleanup failed'
     foreach ($name in 'startup','menu','desktop') {
-        $link = $shell.CreateShortcut("$root\$name\拾日 1.5.0.lnk")
+        $link = $shell.CreateShortcut("$root\$name\拾日 1.5.1.lnk")
         $arguments = if ($name -eq 'startup') { '--startup' } else { '' }
         Assert-Installer ($link.TargetPath -eq "$custom\ShiriDays.exe" -and $link.WorkingDirectory -eq $custom -and
             $link.Arguments -eq $arguments) "Failed to update $name shortcut"
@@ -78,15 +78,15 @@ try {
     Copy-Item -LiteralPath "$custom\Uninstall.exe" -Destination "$foreign\Uninstall.exe" -Force
     Invoke-Installer "$foreign\Uninstall.exe" "/S _?=$foreign" 12
 
-    $desktop = $shell.CreateShortcut("$root\desktop\拾日 1.5.0.lnk")
+    $desktop = $shell.CreateShortcut("$root\desktop\拾日 1.5.1.lnk")
     $desktop.Description = 'Unrelated shortcut'
     $desktop.Save()
     Set-Content -LiteralPath "$custom\keep.txt" -Value 'untouched'
     Invoke-Installer "$custom\Uninstall.exe" '/S'
     for ($n = 0; $n -lt 100 -and (Test-Path "$custom\Uninstall.exe"); $n++) { Start-Sleep -Milliseconds 100 }
     Assert-Installer ((Test-Path "$custom\keep.txt") -and !(Test-Path "$custom\*.exe")) 'Uninstall cleanup failed'
-    Assert-Installer ((Test-Path "$root\desktop\拾日 1.5.0.lnk") -and !(Test-Path "$root\startup\拾日 1.5.0.lnk") -and
-        !(Test-Path "$root\menu\拾日 1.5.0.lnk")) 'Uninstall shortcut ownership failed'
+    Assert-Installer ((Test-Path "$root\desktop\拾日 1.5.1.lnk") -and !(Test-Path "$root\startup\拾日 1.5.1.lnk") -and
+        !(Test-Path "$root\menu\拾日 1.5.1.lnk")) 'Uninstall shortcut ownership failed'
     Assert-Installer ((Get-Content "$root\menu\拾日.lnk") -eq 'existing') 'Touched another version shortcut'
     'Isolated installer checks passed.'
 } finally {

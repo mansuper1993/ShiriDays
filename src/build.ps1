@@ -21,7 +21,7 @@ try {
       $exe=Join-Path $output 'Smoke.exe'
       & "$fx\csc.exe" @opts /target:exe /main:Shiri.Smoke "/out:$exe" @src ..\test\Smoke.cs
     } else {
-      $name=([char]0x62fe).ToString()+[char]0x65e5+' 1.5.0.exe'
+      $name=([char]0x62fe).ToString()+[char]0x65e5+' 1.5.1.exe'
       $exe=Join-Path $output $name
       & "$fx\csc.exe" @opts /target:winexe /main:Shiri.Program "/out:$exe" @src
     }

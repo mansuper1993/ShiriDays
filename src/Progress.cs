@@ -323,12 +323,14 @@ namespace Shiri
                 error.Margin = Ui.M(0, 8);
             }
 
-            private void Header(bool editing)
+            private void Header(bool editing, string summary = "")
             {
                 panel.Children.Clear();
                 Notify("");
                 var title = Ui.GridOf("*,a", "30");
-                Ui.Put(title, Ui.T("人生进度", 16, "Ink", true));
+                var heading = Ui.T("人生进度", 16, "Ink", true);
+                heading.Margin = Ui.M(0, 0, 14);
+                Ui.Put(title, Ui.Row(heading, Ui.T(summary, 13, "Hint")));
                 if (!editing || unreadable)
                 {
                     var clear = Ui.Btn("清空", delegate { });
@@ -355,9 +357,10 @@ namespace Shiri
                 panel.Children.Add(title);
             }
 
-            private void Footer()
+            private void Footer(string message = "只按你设定的时间跨度计算，不预测健康或寿命。")
             {
-                var hint = Ui.T("只按你设定的时间跨度计算，不预测健康或寿命。", 12, "Hint");
+                var hint = Ui.T(message, 12, "Hint");
+                hint.TextWrapping = TextWrapping.Wrap;
                 hint.Margin = Ui.M(0, 11);
                 panel.Children.Add(hint);
                 panel.Children.Add(error);
@@ -448,30 +451,38 @@ namespace Shiri
                 Footer();
             }
 
+            private static void ProgressRow(Grid grid, int row, string label, string name, double percent, string color)
+            {
+                Ui.Put(grid, Ui.T(label, 14, "Ink", true), 0, row);
+                var meter = Ui.Meter(percent, 8, "Soft", color);
+                meter.Margin = Ui.M(15, 0, 15);
+                Ui.Put(grid, meter, 1, row);
+                var pct = Ui.T(Ui.Percent(percent), 21, color, true);
+                pct.Name = name;
+                pct.FontFamily = new FontFamily("Segoe UI Semibold");
+                pct.HorizontalAlignment = HorizontalAlignment.Right;
+                Ui.Put(grid, pct, 2, row);
+            }
+
             private void ShowPlan()
             {
-                Header(false);
                 DateTime target = birth.AddYears(years);
                 int total = (target - birth).Days, passed = (today - birth).Days;
-                var stats = Ui.GridOf("a,*,a", "41");
-                stats.Margin = Ui.M(0, 3, 0, 7);
-                var pct = Ui.T(Ui.Percent(passed, total), 25, "Brand", true);
-                pct.Name = "LifePercent";
-                pct.FontFamily = new FontFamily("Segoe UI Semibold");
-                Ui.Put(stats, pct);
-                var label = Ui.T("目标 " + years + " 岁", 14, "Ink", true);
-                label.Margin = Ui.M(13, 4);
-                Ui.Put(stats, label, 1);
                 string remaining = passed >= total ? "已到达目标日期" : "还有 " + (total - passed) + " 天";
-                Ui.Put(stats, Ui.T(remaining, 13, "Hint"), 2);
+                Header(false, "目标 " + years + " 岁  ·  " + remaining);
+                double actual = Math.Min(100, 100.0 * passed / total);
+                double perceived = 100 * Math.Sqrt(actual / 100);
+                var stats = Ui.GridOf("a,*,a", "34,34");
+                stats.Margin = Ui.M(0, 7);
+                ProgressRow(stats, 0, "实际进度", "LifePercent", actual, "Brand");
+                ProgressRow(stats, 1, "体感进度", "LifePerceivedPercent", perceived, "Amber");
                 panel.Children.Add(stats);
-                panel.Children.Add(Ui.Meter(passed, total, 8, "Soft"));
                 var timeline = Ui.GridOf("*,a", "21");
                 timeline.Margin = Ui.M(0, 8);
                 Ui.Put(timeline, Ui.T(birth.ToString("yyyy.MM.dd", Culture) + "  ·  出生", 12, "Hint"));
                 Ui.Put(timeline, Ui.T("目标  ·  " + target.ToString("yyyy.MM.dd", Culture), 12, "Hint"), 1);
                 panel.Children.Add(timeline);
-                Footer();
+                Footer("体感进度按实际进度的平方根估算，年龄越大，每年所占的比重越小。");
             }
         }
     }

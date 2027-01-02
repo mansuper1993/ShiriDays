@@ -29,7 +29,7 @@ function Run-AndroidTool($program) {
 }
 $bin = Join-Path $root 'bin'
 $out = Join-Path $bin ('android-build-' + [guid]::NewGuid().ToString('N'))
-$apk = Join-Path $bin 'ShiriDays-1.5.0-Android.apk'
+$apk = Join-Path $bin 'ShiriDays-1.5.1-Android.apk'
 $null = New-Item "$out\res\drawable-nodpi","$out\gen","$out\classes","$out\dex" -ItemType Directory -Force
 try {
     Copy-Item "$PSScriptRoot\res\*" "$out\res" -Recurse -Force

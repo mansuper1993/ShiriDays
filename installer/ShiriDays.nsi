@@ -7,7 +7,7 @@ SetCompressorDictSize 32
 !include "LogicLib.nsh"
 !include "FileFunc.nsh"
 !include "Win\COM.nsh"
-!define VER "1.5.0"
+!define VER "1.5.1"
 !define BIN "ShiriDays.exe"
 !define SITE "https://github.com/mansuper1993/ShiriDays"
 !ifndef APP_EXE

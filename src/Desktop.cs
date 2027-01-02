@@ -17,7 +17,7 @@ using Forms=System.Windows.Forms;
 
 namespace Shiri {
 class Program {
-    internal const string Version = "1.5.0";
+    internal const string Version = "1.5.1";
     internal const string AppName = "拾日 " + Version;
     internal static string DataPath(string localFolder){
         return Path.Combine(localFolder,"ShiriDays",Version,"days.json");

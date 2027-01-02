@@ -6,7 +6,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $adb = Join-Path $Sdk 'platform-tools\adb.exe'
-$apk = Join-Path $root 'bin\ShiriDays-1.5.0-Android.apk'
+$apk = Join-Path $root 'bin\ShiriDays-1.5.1-Android.apk'
 $package = 'cn.shiridays.app'
 function Invoke-ShiriAdb {
     $result = & $adb -s $Serial @args

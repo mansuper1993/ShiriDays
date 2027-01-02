@@ -11,7 +11,8 @@ if ($LASTEXITCODE) { throw 'C# reference compilation failed' }
 & "$out\DateReference.exe" "$out\expected.tsv"
 if ($LASTEXITCODE) { throw 'C# reference generation failed' }
 & "$JavaHome\bin\javac.exe" --release 8 -Xlint:-options -encoding UTF-8 -d $out `
-    "$root\android\src\cn\shiridays\app\Dates.java" "$PSScriptRoot\DatesTest.java"
+    "$root\android\src\cn\shiridays\app\Dates.java" "$root\android\src\cn\shiridays\app\TimeProgress.java" `
+    "$PSScriptRoot\DatesTest.java"
 if ($LASTEXITCODE) { throw 'Java compilation failed' }
 & "$JavaHome\bin\java.exe" -cp $out cn.shiridays.app.DatesTest "$out\expected.tsv"
 if ($LASTEXITCODE) { throw 'Date checks failed' }

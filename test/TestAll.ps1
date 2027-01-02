@@ -54,7 +54,7 @@ try {
     & .\test\DateToolTest.exe
     Confirm-ShiriCheck 'calculator tests'
     & .\src\build.ps1 -OutputDir $ship
-    $product=Join-Path $ship (([char]0x62fe).ToString()+[char]0x65e5+' 1.5.0.exe')
+    $product=Join-Path $ship (([char]0x62fe).ToString()+[char]0x65e5+' 1.5.1.exe')
     & $csc @opts /out:test\ReleaseCheck.exe test\ReleaseCheck.cs
     Confirm-ShiriCheck 'integration compile'
     & .\test\ReleaseCheck.exe $product (Join-Path $review 'release-test.json')

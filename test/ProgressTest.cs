@@ -43,6 +43,11 @@ namespace Shiri
             tests++;
         }
         private static bool Text(string s) { return Children(page).OfType<TextBlock>().Any(t => t.Text.Contains(s)); }
+        private static void CheckLife(string actual, string perceived)
+        {
+            Check(Named<TextBlock>("LifePercent").Text == actual, "actual progress " + actual);
+            Check(Named<TextBlock>("LifePerceivedPercent").Text == perceived, "perceived progress " + perceived);
+        }
         private static void Snap(string name, int width, int height)
         {
             var body = Ui.Block("Page", 0, page);
@@ -102,16 +107,19 @@ namespace Shiri
             page = owner.ProgressPanel();
             Check(Text("366 天") && Text("59 天") && Text("307 天") && Text("16.1%"), "leap day ratio");
             Check(Text("2081.02.28"), "persists across creation");
+            CheckLife("29.6%", "54.4%");
             Snap("Dark", 756, 675);
             Press("修改");
             Check(Named<TextBox>("LifeBirth").Text == "2000-02-29", "saved value");
             Named<TextBox>("LifeYears").Text = "50";
             Press("取消");
             Check(Text("2081.02.28"), "cancel editing");
+            CheckLife("29.6%", "54.4%");
             Press("修改");
             Named<TextBox>("LifeYears").Text = "24";
             Press("保存");
             Check(Text("已到达目标日期") && Text("100.0%"), "end date exactly");
+            CheckLife("100.0%", "100.0%");
             Check(File.ReadAllLines(life)[1] == "24", "atomic replacement");
             Press("清空");
             Check(File.Exists(life), "confirm before clearing");
@@ -120,6 +128,7 @@ namespace Shiri
             Press("清空");
             Press("确认清空");
             Check(!File.Exists(life) && Named<TextBox>("LifeBirth").Text == "", "clear removes life only");
+            Check(!Text("体感进度"), "clear removes perceived progress");
             Ui.Theme(false);
             owner.today = new DateTime(2012, 1, 1);
             page = owner.ProgressPanel();
@@ -129,6 +138,25 @@ namespace Shiri
             owner.today = new DateTime(2026, 6, 12);
             page = owner.ProgressPanel();
             Snap("Wide", 1190, 810);
+            var birth = new DateTime(1986, 6, 12);
+            Named<TextBox>("LifeBirth").Text = "19860612";
+            Press("保存并查看");
+            CheckLife("50.0%", "70.7%");
+            Check(Text("实际进度") && Text("体感进度") && Text("还有 14610 天"), "comparison and unchanged days");
+            Snap("Life", 756, 660);
+            Action<int, string, string> atDay = (days, actual, perceived) => {
+                owner.today = birth.AddDays(days);
+                page = owner.ProgressPanel();
+                CheckLife(actual, perceived);
+            };
+            atDay(0, "0.0%", "0.0%");
+            atDay(7305, "25.0%", "50.0%");
+            atDay(21915, "75.0%", "86.6%");
+            atDay(29219, "99.9%", "99.9%");
+            Check(Text("还有 1 天"), "no premature completion");
+            atDay(29220, "100.0%", "100.0%");
+            atDay(29221, "100.0%", "100.0%");
+            Snap("LifeNarrow", 550, 660);
             page = owner.CompactYear(new DateTime(2024, 12, 31));
             Snap("Compact", 128, 42);
             Check(Text("99.7%") && page.ActualHeight <= 65, "compact");

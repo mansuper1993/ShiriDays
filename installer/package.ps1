@@ -1,6 +1,6 @@
 ﻿# Run from the project root on Windows with NSIS 3 on PATH.
 # .\installer\package.ps1 -OutputDir .\bin
-# .\installer\package.ps1 -AppExe '.\bin\拾日 1.5.0.exe' -MakeNSIS 'C:\NSIS\Bin\makensis.exe' -OutputDir .\dist
+# .\installer\package.ps1 -AppExe '.\bin\拾日 1.5.1.exe' -MakeNSIS 'C:\NSIS\Bin\makensis.exe' -OutputDir .\dist
 [CmdletBinding()]
 param(
     [string] $OutputDir = (Join-Path $PSScriptRoot '..\bin'),
@@ -8,7 +8,7 @@ param(
     [string] $MakeNSIS = 'makensis.exe'
 )
 $ErrorActionPreference = 'Stop'
-$version = '1.5.0'
+$version = '1.5.1'
 $compiler = Get-Command -Name $MakeNSIS -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 if (!$compiler) { throw '找不到 makensis.exe。请将 NSIS 3 加入 PATH，或用 -MakeNSIS 指定编译器路径。' }
 $dest = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDir)

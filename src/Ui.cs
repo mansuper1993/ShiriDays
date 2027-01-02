@@ -81,22 +81,32 @@ public static class Ui {
     }
     internal static string Percent(int passed, int total)
     {
+        return Percent(100.0 * passed / total);
+    }
+
+    internal static string Percent(double value)
+    {
         // Do not round a long plan up to 100% while some days are still left.
-        double percent = passed >= total ? 100 : Math.Min(99.9, 100.0 * passed / total);
+        double percent = value >= 100 ? 100 : Math.Min(99.9, value);
         return percent.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "%";
     }
 
     internal static FrameworkElement Meter(int passed, int total, int height, string track)
     {
+        return Meter(100.0 * passed / total, height, track, "Brand");
+    }
+
+    internal static FrameworkElement Meter(double percent, int height, string track, string color)
+    {
         var line = Ui.GridOf("*,*", "*");
-        passed = Math.Min(total, Math.Max(0, passed));
-        line.ColumnDefinitions[0].Width = new GridLength(passed, GridUnitType.Star);
-        line.ColumnDefinitions[1].Width = new GridLength(total - passed, GridUnitType.Star);
-        var fill = Ui.Block("Brand", height * .5);
+        percent = Math.Min(100, Math.Max(0, percent));
+        line.ColumnDefinitions[0].Width = new GridLength(percent, GridUnitType.Star);
+        line.ColumnDefinitions[1].Width = new GridLength(100 - percent, GridUnitType.Star);
+        var fill = Ui.Block(color, height * .5);
         Ui.Put(line, fill);
         var bg = Ui.Block(track, height * .5, line);
         bg.Height = height;
-        AutomationProperties.SetName(bg, Percent(passed, total));
+        AutomationProperties.SetName(bg, Percent(percent));
         return bg;
     }
 

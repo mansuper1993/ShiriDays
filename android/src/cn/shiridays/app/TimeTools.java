@@ -340,19 +340,14 @@ final class TimeTools {
         }
     }
 
-    private String percent(long passed, long total) {
-        double ratio = passed >= total ? 100 : Math.min(99.9, 100.0 * passed / total);
-        return String.format(Locale.ROOT, "%.1f%%", ratio);
-    }
-
-    private void meter(LinearLayout card, long done, long total) {
+    private void meter(LinearLayout card, double percent, int color) {
         LinearLayout track = a.row();
         track.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         track.setBackground(rounded(a.line));
-        track.setWeightSum(total);
+        track.setWeightSum(100);
         View fill = new View(a);
-        fill.setBackground(rounded(a.accent));
-        track.addView(fill, new LinearLayout.LayoutParams(0, MATCH_PARENT, Math.min(done, total)));
+        fill.setBackground(rounded(color));
+        track.addView(fill, new LinearLayout.LayoutParams(0, MATCH_PARENT, (float) percent));
         a.gap(card, 9);
         card.addView(track, MATCH_PARENT, a.dp(7));
         a.gap(card, 9);
@@ -375,6 +370,7 @@ final class TimeTools {
         LinearLayout body = summaryPanel;
         body.removeAllViews();
         int passed = today.getDayOfYear() - 1, total = today.lengthOfYear();
+        double year = TimeProgress.actual(passed, total);
         LinearLayout hero = a.panel();
         GradientDrawable sky = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
                 a.dark ? new int[]{0xff193b38, 0xff243750} : new int[]{0xffddf3eb, 0xffe4f1f8});
@@ -385,11 +381,11 @@ final class TimeTools {
         LinearLayout value = new LinearLayout(a);
         value.setOrientation(LinearLayout.VERTICAL);
         value.addView(a.text(today.getYear() + " 年  ·  共 " + total + " 天", 14, a.ink, true));
-        value.addView(a.text(percent(passed, total), 37, a.accent, true));
+        value.addView(a.text(TimeProgress.format(year), 37, a.accent, true));
         part(line, value, 1.5f);
         line.addView(new Hills(), new LinearLayout.LayoutParams(0, a.dp(80), 1));
         hero.addView(line);
-        meter(hero, passed, total);
+        meter(hero, year, a.accent);
         hero.addView(a.text("已过 " + passed + " 天  ·  剩余 " + (total - passed) + " 天（含今天）", 13, a.ink, false));
         body.addView(hero);
         a.gap(body, 14);
@@ -410,9 +406,10 @@ final class TimeTools {
         map.addView(detail);
         a.gap(map, 16);
         int elapsed = today.getDayOfMonth() - 1, length = today.lengthOfMonth();
-        map.addView(a.text("本月进度   " + percent(elapsed, length) + "    ·    已过 " + elapsed + " / " + length + " 天",
+        double month = TimeProgress.actual(elapsed, length);
+        map.addView(a.text("本月进度   " + TimeProgress.format(month) + "    ·    已过 " + elapsed + " / " + length + " 天",
                 13, a.accent, true));
-        meter(map, elapsed, length);
+        meter(map, month, a.accent);
         body.addView(map);
         a.gap(body, 14);
         String birth = birthInput == null ? null : birthInput.getText().toString();
@@ -539,6 +536,14 @@ final class TimeTools {
         }
     }
 
+    private void lifeMeter(LinearLayout box, String label, double percent, int color) {
+        LinearLayout row = a.row();
+        row.addView(a.text(label, 14, a.ink, true), a.fill());
+        row.addView(a.text(TimeProgress.format(percent), 22, color, true), WRAP_CONTENT, WRAP_CONTENT);
+        box.addView(row);
+        meter(box, percent, color);
+    }
+
     private void lifeCard(LinearLayout box, LocalDate today, boolean edit) {
         birthInput = yearsInput = null;
         box.removeAllViews();
@@ -566,11 +571,15 @@ final class TimeTools {
             LocalDate target = birth.plusYears(years);
             long passed = ChronoUnit.DAYS.between(birth, today);
             long total = ChronoUnit.DAYS.between(birth, target);
-            box.addView(a.text(percent(passed, total), 28, a.accent, true));
+            double actual = TimeProgress.actual(passed, total);
             String left = passed >= total ? "已到达目标日期" : "还有 " + (total - passed) + " 天";
             box.addView(a.text("目标 " + years + " 岁   ·   " + left, 14, a.ink, false));
-            meter(box, passed, total);
+            a.gap(box, 4);
             box.addView(a.text(birth + "   至   " + target, 13, a.muted, false));
+            a.gap(box, 12);
+            lifeMeter(box, "实际进度", actual, a.accent);
+            lifeMeter(box, "体感进度", TimeProgress.perceived(actual), a.dark ? gold : 0xffa65c16);
+            box.addView(a.text("体感进度按实际进度的平方根估算，年龄越大，每年所占的比重越小。", 12, a.muted, false));
             a.gap(box, 14);
             LinearLayout actions = a.row();
             part(actions, a.button("清空", false, clear), 1);

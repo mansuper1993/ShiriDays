@@ -22,6 +22,12 @@ public final class DatesTest {
               anchor + " on " + today + " repeat " + code);
     }
 
+    private static void progress(long passed, long total, String expected, String perceived) {
+        double actual = TimeProgress.actual(passed, total);
+        equal(expected, TimeProgress.format(actual), "actual progress at day " + passed);
+        equal(perceived, TimeProgress.format(TimeProgress.perceived(actual)), "perceived progress at day " + passed);
+    }
+
     private static void compareDesktop(String file) throws Exception {
         LocalDate date = Dates.MIN;
         try (BufferedReader input = Files.newBufferedReader(Paths.get(file), StandardCharsets.UTF_8)) {
@@ -41,6 +47,16 @@ public final class DatesTest {
     }
 
     public static void main(String[] args) throws Exception {
+        progress(0, 29220, "0.0%", "0.0%");
+        progress(609, 8400, "7.3%", "26.9%");
+        progress(7305, 29220, "25.0%", "50.0%");
+        progress(14610, 29220, "50.0%", "70.7%");
+        progress(21915, 29220, "75.0%", "86.6%");
+        progress(29219, 29220, "99.9%", "99.9%");
+        progress(29220, 29220, "100.0%", "100.0%");
+        progress(29221, 29220, "100.0%", "100.0%");
+        equal(100.0, TimeProgress.actual(29221, 29220), "overdue progress bar capped");
+
         int[] codes = {0, 1, 2, 3, 7, 4, 5, 6};
         for (int i = 0; i < codes.length; i++) {
             equal(codes[i], Dates.repeat(i >= 4, i % 4), "wire code");
